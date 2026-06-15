@@ -94,15 +94,17 @@ function PricingCards({ plans, isVisible, t, locale }) {
 
               <div
                 className={`relative h-full rounded-[24px] overflow-hidden transition-all duration-500 group-hover:-translate-y-3 ${
-                  isHighlight ? 'ring-2 ring-[#D45A2A]/30' : ''
+                  isHighlight ? 'ring-2 ring-[#D45A2A]/40' : ''
                 }`}
                 style={{
                   background: isHighlight
-                    ? 'linear-gradient(170deg, #1A1008 0%, #2A1A12 50%, #3A2518 100%)'
+                    ? 'linear-gradient(170deg, #FFF9EF 0%, #FFF3E0 50%, #FFECD2 100%)'
                     : '#FFFFFF',
-                  border: isHighlight ? 'none' : '1px solid rgba(196,149,90,.15)',
+                  border: isHighlight
+                    ? '2px solid rgba(212,90,42,.25)'
+                    : '1px solid rgba(196,149,90,.15)',
                   boxShadow: isHighlight
-                    ? '0 20px 60px rgba(26,16,8,.3), inset 0 1px 0 rgba(196,149,90,.15)'
+                    ? '0 20px 60px rgba(212,90,42,.12), 0 4px 16px rgba(196,149,90,.08)'
                     : '0 2px 8px rgba(26,16,8,.04), 0 12px 40px rgba(26,16,8,.06)',
                 }}
               >
@@ -110,7 +112,7 @@ function PricingCards({ plans, isVisible, t, locale }) {
                 <div className="absolute inset-0 overflow-hidden pointer-events-none">
                   <div style={{
                     position: 'absolute', top: 0, left: 0, width: '40%', height: '100%',
-                    background: `linear-gradient(90deg, transparent, ${isHighlight ? 'rgba(196,149,90,.07)' : 'rgba(196,149,90,.04)'}, transparent)`,
+                    background: `linear-gradient(90deg, transparent, ${isHighlight ? 'rgba(212,90,42,.06)' : 'rgba(196,149,90,.04)'}, transparent)`,
                     animation: isVisible ? `prShimmer 3.5s ease-in-out infinite ${1 + index * .5}s` : 'none',
                   }} />
                 </div>
@@ -119,7 +121,7 @@ function PricingCards({ plans, isVisible, t, locale }) {
                 {isHighlight && (
                   <div className="absolute -top-px left-1/2 -translate-x-1/2 z-10">
                     <div className="px-5 py-1.5 text-[10px] font-bold uppercase tracking-[.2em] text-white whitespace-nowrap" style={{
-                      background: 'linear-gradient(135deg, #C4955A, #D4A574, #C4955A)',
+                      background: 'linear-gradient(135deg, #D45A2A, #C4955A)',
                       borderRadius: '0 0 14px 14px',
                       animation: 'prBadgePulse 2s ease-in-out infinite',
                     }}>
@@ -134,49 +136,45 @@ function PricingCards({ plans, isVisible, t, locale }) {
                     isHighlight ? '' : ''
                   }`} style={{
                     background: isHighlight
-                      ? 'linear-gradient(135deg, rgba(196,149,90,.15), rgba(212,90,42,.1))'
+                      ? 'linear-gradient(135deg, #D45A2A, #C4955A)'
                       : 'linear-gradient(135deg, #FFF6EC, #FFF0E0)',
                     border: isHighlight
-                      ? '1px solid rgba(196,149,90,.25)'
+                      ? 'none'
                       : '1px solid rgba(212,90,42,.08)',
                   }}>
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke={isHighlight ? '#C4955A' : '#D45A2A'} strokeWidth={1.8}>
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke={isHighlight ? '#FFF' : '#D45A2A'} strokeWidth={1.8}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                   </div>
 
                   {/* Plan name */}
-                  <h3 className={`font-heading text-xl md:text-2xl font-bold mb-1.5 text-center ${isHighlight ? 'text-white' : 'text-[#1A1008]'}`}>
+                  <h3 className={`font-heading text-xl md:text-2xl font-bold mb-1.5 text-center ${isHighlight ? 'text-[#1A1008]' : 'text-[#1A1008]'}`}>
                     {localize(plan, 'name', locale)}
                   </h3>
 
                   {/* Description */}
-                  <p className={`text-[13px] text-center mb-5 ${isHighlight ? 'text-white/50' : 'text-[#999]'}`}>
+                  <p className={`text-[13px] text-center mb-5 ${isHighlight ? 'text-[#8B6B3D]' : 'text-[#999]'}`}>
                     {desc}
                   </p>
 
                   {/* Divider */}
                   <div className="w-10 h-px mx-auto mb-5" style={{
                     background: isHighlight
-                      ? 'linear-gradient(90deg, transparent, rgba(196,149,90,.4), transparent)'
+                      ? 'linear-gradient(90deg, transparent, rgba(212,90,42,.3), transparent)'
                       : 'linear-gradient(90deg, transparent, rgba(196,149,90,.25), transparent)'
                   }} />
 
                   {/* Price */}
                   <div className="text-center mb-1">
-                    <span className="text-[36px] md:text-[42px] font-extrabold tabular-nums leading-none tracking-tight" style={
-                      isHighlight
-                        ? { background: 'linear-gradient(180deg, #F0D4A8, #C4955A)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }
-                        : { color: '#D45A2A' }
-                    }>
+                    <span className="text-[36px] md:text-[42px] font-extrabold tabular-nums leading-none tracking-tight" style={{ color: '#D45A2A' }}>
                       {hasNum ? animatedPrice : formatPrice(plan.price)}
                     </span>
-                    {hasNum && <span className={`text-[15px] font-bold ml-.5 ${isHighlight ? 'text-[#C4955A]' : 'text-[#D45A2A]/50'}`}>đ</span>}
+                    {hasNum && <span className="text-[15px] font-bold ml-0.5 text-[#D45A2A]/50">đ</span>}
                   </div>
 
                   {/* Per-person */}
                   {perPerson > 0 && (
-                    <p className={`text-[12px] text-center mb-5 ${isHighlight ? 'text-white/40' : 'text-[#aaa]'}`}>
+                    <p className={`text-[12px] text-center mb-5 ${isHighlight ? 'text-[#8B6B3D]' : 'text-[#aaa]'}`}>
                       ≈ {formatPrice(String(perPerson))}đ/{t.pricing.perPerson}
                     </p>
                   )}
@@ -184,7 +182,7 @@ function PricingCards({ plans, isVisible, t, locale }) {
                   {/* Time slot chip */}
                   <div className="flex items-center justify-center gap-2 mb-5">
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold ${
-                      isHighlight ? 'bg-white/8 text-white/60 border border-white/10' : 'bg-[#F8F5EE] text-[#888] border border-[#E8E2D2]'
+                      isHighlight ? 'bg-white/60 text-[#8B6B3D] border border-[#D45A2A]/15' : 'bg-[#F8F5EE] text-[#888] border border-[#E8E2D2]'
                     }`}>
                       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -196,15 +194,15 @@ function PricingCards({ plans, isVisible, t, locale }) {
                   {/* Benefits */}
                   <ul className="space-y-2.5 mb-6">
                     {benefits.map((b, i) => (
-                      <li key={i} className={`flex items-center gap-2.5 text-[13px] font-medium ${isHighlight ? 'text-white/70' : 'text-[#555]'}`}>
+                      <li key={i} className={`flex items-center gap-2.5 text-[13px] font-medium ${isHighlight ? 'text-[#5A4020]' : 'text-[#555]'}`}>
                         <span className="w-4.5 h-4.5 rounded-full flex items-center justify-center shrink-0" style={{
                           background: isHighlight
-                            ? 'linear-gradient(135deg, rgba(196,149,90,.2), rgba(212,90,42,.12))'
+                            ? 'linear-gradient(135deg, rgba(212,90,42,.12), rgba(196,149,90,.1))'
                             : 'linear-gradient(135deg, rgba(212,90,42,.08), rgba(196,149,90,.06))',
-                          border: `1px solid ${isHighlight ? 'rgba(196,149,90,.3)' : 'rgba(212,90,42,.12)'}`,
+                          border: `1px solid ${isHighlight ? 'rgba(212,90,42,.2)' : 'rgba(212,90,42,.12)'}`,
                           width: '18px', height: '18px',
                         }}>
-                          <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke={isHighlight ? '#C4955A' : '#D45A2A'} strokeWidth={3}>
+                          <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="#D45A2A" strokeWidth={3}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                           </svg>
                         </span>
@@ -216,26 +214,18 @@ function PricingCards({ plans, isVisible, t, locale }) {
                   {/* CTA Button */}
                   <a
                     href="tel:0979720969"
-                    className={`w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-bold text-[14px] transition-all duration-300 hover:-translate-y-0.5 ${
-                      isHighlight
-                        ? 'text-[#1A1008] hover:shadow-[0_8px_24px_rgba(196,149,90,.35)]'
-                        : 'text-white hover:shadow-[0_8px_20px_rgba(212,90,42,.25)]'
-                    }`}
-                    style={{
-                      background: isHighlight
-                        ? 'linear-gradient(135deg, #F0D4A8, #C4955A)'
-                        : 'linear-gradient(135deg, #D45A2A, #C4955A)',
-                    }}
+                    className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-bold text-[14px] text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(212,90,42,.3)]"
+                    style={{ background: 'linear-gradient(135deg, #D45A2A, #B8431D)' }}
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
                     </svg>
-                    {t.pricing.bookCourt} {localize(plan, 'name', locale)}
+                    {t.pricing.callToBook} {localize(plan, 'name', locale)}
                   </a>
 
                   {/* Notes */}
                   {localize(plan, 'notes', locale) && (
-                    <p className={`text-[11px] text-center mt-3 ${isHighlight ? 'text-white/35' : 'text-[#bbb]'}`}>
+                    <p className={`text-[11px] text-center mt-3 ${isHighlight ? 'text-[#A08050]' : 'text-[#bbb]'}`}>
                       {localize(plan, 'notes', locale)}
                     </p>
                   )}
