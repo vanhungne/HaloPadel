@@ -5,6 +5,37 @@ import { getPricingPlans, createPricingPlan, updatePricingPlan, deletePricingPla
 import { translateToEnglish } from '@/actions/ai/translateContent'
 import Pagination from '@/components/admin/Pagination'
 
+// Format number with thousand separators: 400000 -> "400,000"
+function formatNumberWithCommas(value) {
+  if (!value) return ''
+  // Remove all non-digit characters except dots and commas
+  const numStr = String(value).replace(/[^\d]/g, '')
+  if (!numStr) return String(value) // return original if not numeric
+  return numStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+// Parse formatted price back to raw number string: "400,000" -> "400000"
+function parseFormattedPrice(value) {
+  if (!value) return ''
+  return String(value).replace(/,/g, '')
+}
+
+// Display price nicely: 400000 -> "400,000đ", "Liên hệ" -> "Liên hệ"
+function displayPrice(value) {
+  if (!value) return '—'
+  const raw = String(value).replace(/,/g, '')
+  // If purely numeric, format with commas + đ
+  if (/^\d+$/.test(raw)) {
+    return formatNumberWithCommas(raw) + 'đ'
+  }
+  // If contains đ/VND already, just format the number part
+  const match = raw.match(/^(\d+)\s*(đ|VND|vnđ|vnd|\/.*)?$/i)
+  if (match) {
+    return formatNumberWithCommas(match[1]) + (match[2] || 'đ')
+  }
+  return value // freetext like "Liên hệ"
+}
+
 export default function AdminPricingPage() {
   const [plans, setPlans] = useState([])
   const [isLoading, setIsLoading] = useState(true)
@@ -231,7 +262,7 @@ export default function AdminPricingPage() {
                   </td>
                   <td className="py-4 px-6">
                     <span className="font-bold text-[#D45A2A] text-[16px]">
-                      {item.price}
+                      {displayPrice(item.price)}
                     </span>
                   </td>
                   <td className="py-4 px-6">
@@ -355,14 +386,28 @@ export default function AdminPricingPage() {
                   
                   <div>
                     <label className="block text-[13px] font-bold text-[#111111] mb-1.5">Mức giá</label>
-                    <input 
-                      type="text" 
-                      name="price"
-                      value={formData.price}
-                      onChange={(e) => setFormData({...formData, price: e.target.value})}
-                      className="w-full px-4 py-3 bg-[#FAFAFA] border border-[#E8E2D2] focus:bg-white focus:border-[#D45A2A] rounded-xl text-[#111111] outline-none transition-all font-bold text-[#D45A2A]"
-                      placeholder="Vd: 500.000đ/giờ"
-                    />
+                    <div className="relative">
+                      <input 
+                        type="text" 
+                        name="price"
+                        value={formatNumberWithCommas(formData.price)}
+                        onChange={(e) => {
+                          const raw = parseFormattedPrice(e.target.value)
+                          setFormData({...formData, price: raw})
+                        }}
+                        className="w-full px-4 py-3 pr-10 bg-[#FAFAFA] border border-[#E8E2D2] focus:bg-white focus:border-[#D45A2A] rounded-xl text-[#111111] outline-none transition-all font-bold text-[#D45A2A] text-lg"
+                        placeholder="Vd: 500,000"
+                        inputMode="numeric"
+                      />
+                      {formData.price && /^\d+$/.test(parseFormattedPrice(formData.price)) && (
+                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[#888888] font-bold text-sm pointer-events-none">đ</span>
+                      )}
+                    </div>
+                    {formData.price && /^\d+$/.test(parseFormattedPrice(formData.price)) && (
+                      <p className="text-[11px] text-[#888888] mt-1 ml-1">
+                        = {displayPrice(formData.price)}
+                      </p>
+                    )}
                   </div>
 
                   <div>

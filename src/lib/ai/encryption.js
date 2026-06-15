@@ -4,15 +4,12 @@ const ALGORITHM = 'aes-256-cbc'
 const IV_LENGTH = 16
 
 function getSecretKey() {
-  const secret = process.env.AI_KEY_ENCRYPTION_SECRET
+  const secret = process.env.AI_KEY_ENCRYPTION_SECRET || process.env.AUTH_SECRET
   if (!secret) {
-    throw new Error('Thiếu cấu hình AI_KEY_ENCRYPTION_SECRET trong .env')
+    throw new Error('Thiếu cấu hình AI_KEY_ENCRYPTION_SECRET hoặc AUTH_SECRET trong .env')
   }
   // Đảm bảo secret có đúng 32 bytes (256 bits)
-  if (secret.length !== 32) {
-    return crypto.createHash('sha256').update(String(secret)).digest('base64').substring(0, 32)
-  }
-  return secret
+  return crypto.createHash('sha256').update(String(secret)).digest('base64').substring(0, 32)
 }
 
 export function encryptApiKey(apiKey) {
