@@ -39,8 +39,8 @@ export async function createPricingPlan(data) {
       data: {
         venueId: VENUE_ID,
         name: data.name,
-        price: data.price,
-        timeSlot: data.timeSlot,
+        price: data.price || '',
+        timeSlot: data.timeSlot || '',
         description: data.description || '',
         notes: data.notes || '',
         nameEn: data.nameEn || null,
@@ -49,12 +49,18 @@ export async function createPricingPlan(data) {
         isActive: data.isActive !== undefined ? data.isActive : true,
       }
     })
-    revalidatePath('/admin/pricing')
-    revalidatePath('/')
-    return { success: true, plan }
+    
+    try {
+      revalidatePath('/admin/pricing')
+      revalidatePath('/')
+    } catch (revalError) {
+      console.error('revalidatePath error (non-critical):', revalError)
+    }
+    
+    return { success: true, plan: JSON.parse(JSON.stringify(plan)) }
   } catch (error) {
     console.error('Failed to create pricing plan:', error)
-    return { success: false, error: 'Lỗi khi thêm bảng giá' }
+    return { success: false, error: 'Lỗi khi thêm bảng giá: ' + (error?.message || 'Unknown error') }
   }
 }
 
@@ -64,22 +70,28 @@ export async function updatePricingPlan(id, data) {
       where: { id },
       data: {
         name: data.name,
-        price: data.price,
-        timeSlot: data.timeSlot,
-        description: data.description,
-        notes: data.notes,
+        price: data.price || '',
+        timeSlot: data.timeSlot || '',
+        description: data.description || '',
+        notes: data.notes || '',
         nameEn: data.nameEn || null,
         descriptionEn: data.descriptionEn || null,
         notesEn: data.notesEn || null,
         isActive: data.isActive,
       }
     })
-    revalidatePath('/admin/pricing')
-    revalidatePath('/')
-    return { success: true, plan }
+    
+    try {
+      revalidatePath('/admin/pricing')
+      revalidatePath('/')
+    } catch (revalError) {
+      console.error('revalidatePath error (non-critical):', revalError)
+    }
+    
+    return { success: true, plan: JSON.parse(JSON.stringify(plan)) }
   } catch (error) {
     console.error('Failed to update pricing plan:', error)
-    return { success: false, error: 'Lỗi khi cập nhật bảng giá' }
+    return { success: false, error: 'Lỗi khi cập nhật bảng giá: ' + (error?.message || 'Unknown error') }
   }
 }
 
@@ -88,11 +100,17 @@ export async function deletePricingPlan(id) {
     await prisma.pricingPlan.delete({
       where: { id }
     })
-    revalidatePath('/admin/pricing')
-    revalidatePath('/')
+    
+    try {
+      revalidatePath('/admin/pricing')
+      revalidatePath('/')
+    } catch (revalError) {
+      console.error('revalidatePath error (non-critical):', revalError)
+    }
+    
     return { success: true }
   } catch (error) {
     console.error('Failed to delete pricing plan:', error)
-    return { success: false, error: 'Lỗi khi xóa bảng giá' }
+    return { success: false, error: 'Lỗi khi xóa bảng giá: ' + (error?.message || 'Unknown error') }
   }
 }

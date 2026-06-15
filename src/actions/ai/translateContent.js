@@ -77,17 +77,21 @@ Input fields to translate:`
       temperature: 0.3, // Lower temperature for more accurate translations
     }, VENUE_ID)
   } catch (error) {
-    await prisma.aiUsageLog.create({
-      data: {
-        venueId: VENUE_ID,
-        userId,
-        feature: 'TRANSLATION',
-        inputPrompt: JSON.stringify(fieldsToTranslate).substring(0, 500),
-        status: 'FAILED',
-        errorMessage: error.message,
-        model: 'unknown'
-      }
-    })
+    try {
+      await prisma.aiUsageLog.create({
+        data: {
+          venueId: VENUE_ID,
+          userId,
+          feature: 'TRANSLATION',
+          inputPrompt: JSON.stringify(fieldsToTranslate).substring(0, 500),
+          status: 'FAILED',
+          errorMessage: (error.message || '').substring(0, 500),
+          model: 'unknown'
+        }
+      })
+    } catch (logErr) {
+      console.error('Failed to log AI usage:', logErr)
+    }
     return { success: false, error: 'Lỗi khi gọi AI: ' + error.message }
   }
 
@@ -98,6 +102,29 @@ Input fields to translate:`
     const cleanedJson = rawContent.replace(/^```json\n?/, '').replace(/\n?```$/, '').trim()
     translated = JSON.parse(cleanedJson)
   } catch (err) {
+    try {
+      await prisma.aiUsageLog.create({
+        data: {
+          venueId: VENUE_ID,
+          userId,
+          apiKeyId: groqResponse.apiKeyId,
+          feature: 'TRANSLATION',
+          inputPrompt: JSON.stringify(fieldsToTranslate).substring(0, 500),
+          status: 'FAILED',
+          errorMessage: ('Lỗi parse JSON: ' + err.message).substring(0, 500),
+          model: groqResponse.data.model || 'unknown',
+          durationMs: groqResponse.durationMs,
+          tokensUsed: groqResponse.tokensUsed
+        }
+      })
+    } catch (logErr) {
+      console.error('Failed to log AI usage:', logErr)
+    }
+    return { success: false, error: 'AI trả về định dạng không hợp lệ. Vui lòng thử lại.' }
+  }
+
+  // 8. Log success
+  try {
     await prisma.aiUsageLog.create({
       data: {
         venueId: VENUE_ID,
@@ -105,31 +132,16 @@ Input fields to translate:`
         apiKeyId: groqResponse.apiKeyId,
         feature: 'TRANSLATION',
         inputPrompt: JSON.stringify(fieldsToTranslate).substring(0, 500),
-        status: 'FAILED',
-        errorMessage: 'Lỗi parse JSON: ' + err.message,
+        outputSummary: `Dịch thành công ${Object.keys(translated).length} trường`,
+        status: 'SUCCESS',
         model: groqResponse.data.model || 'unknown',
         durationMs: groqResponse.durationMs,
         tokensUsed: groqResponse.tokensUsed
       }
     })
-    return { success: false, error: 'AI trả về định dạng không hợp lệ. Vui lòng thử lại.' }
+  } catch (logErr) {
+    console.error('Failed to log AI usage:', logErr)
   }
-
-  // 8. Log success
-  await prisma.aiUsageLog.create({
-    data: {
-      venueId: VENUE_ID,
-      userId,
-      apiKeyId: groqResponse.apiKeyId,
-      feature: 'TRANSLATION',
-      inputPrompt: JSON.stringify(fieldsToTranslate).substring(0, 500),
-      outputSummary: `Dịch thành công ${Object.keys(translated).length} trường`,
-      status: 'SUCCESS',
-      model: groqResponse.data.model || 'unknown',
-      durationMs: groqResponse.durationMs,
-      tokensUsed: groqResponse.tokensUsed
-    }
-  })
 
   return { success: true, data: translated }
 }

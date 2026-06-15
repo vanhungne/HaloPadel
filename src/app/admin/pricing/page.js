@@ -21,6 +21,7 @@ export default function AdminPricingPage() {
   // Language tab state
   const [langTab, setLangTab] = useState('vi')
   const [isTranslating, setIsTranslating] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [formData, setFormData] = useState({
     name: '',
@@ -143,18 +144,26 @@ export default function AdminPricingPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    let res
-    if (editingId) {
-      res = await updatePricingPlan(editingId, formData)
-    } else {
-      res = await createPricingPlan(formData)
-    }
-    
-    if (res?.success) {
-      setIsModalOpen(false)
-      loadData()
-    } else {
-      alert(res?.error || 'Lỗi lưu dữ liệu')
+    if (isSubmitting) return
+    setIsSubmitting(true)
+    try {
+      let res
+      if (editingId) {
+        res = await updatePricingPlan(editingId, formData)
+      } else {
+        res = await createPricingPlan(formData)
+      }
+      
+      if (res?.success) {
+        setIsModalOpen(false)
+        loadData()
+      } else {
+        alert(res?.error || 'Lỗi lưu dữ liệu')
+      }
+    } catch (err) {
+      alert('Lỗi: ' + (err?.message || 'Không xác định'))
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -513,9 +522,20 @@ export default function AdminPricingPage() {
                 </button>
                 <button 
                   type="submit"
-                  className="flex-1 px-4 py-3 bg-[#D45A2A] hover:bg-[#B8431D] text-white rounded-xl font-bold transition-colors shadow-md hover:shadow-lg"
+                  disabled={isSubmitting}
+                  className="flex-1 px-4 py-3 bg-[#D45A2A] hover:bg-[#B8431D] text-white rounded-xl font-bold transition-colors shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {editingId ? 'Cập nhật' : 'Thêm mới'}
+                  {isSubmitting ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Đang lưu...
+                    </span>
+                  ) : (
+                    editingId ? 'Cập nhật' : 'Thêm mới'
+                  )}
                 </button>
               </div>
             </form>
