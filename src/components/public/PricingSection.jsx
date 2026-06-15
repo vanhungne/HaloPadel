@@ -4,6 +4,26 @@ import { useState, useEffect, useRef } from 'react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { localize } from '@/lib/i18n/localize'
 
+// Format price: 600000 -> "600,000"
+function formatPrice(value) {
+  if (!value) return '—'
+  const raw = String(value).replace(/,/g, '')
+  if (/^\d+$/.test(raw)) {
+    return raw.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  }
+  const match = raw.match(/^(\d+)\s*(đ|VND|vnđ|vnd|\/.*)?$/i)
+  if (match) {
+    return match[1].replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  }
+  return value
+}
+
+function isNumericPrice(value) {
+  if (!value) return false
+  const raw = String(value).replace(/[,.\s]/g, '').replace(/(đ|VND|vnđ|vnd)$/i, '')
+  return /^\d+$/.test(raw)
+}
+
 export default function PricingSection({ plans = [], section }) {
   const [isVisible, setIsVisible] = useState(false)
   const sectionRef = useRef(null)
@@ -17,7 +37,7 @@ export default function PricingSection({ plans = [], section }) {
           observer.disconnect()
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.08 }
     )
     if (sectionRef.current) observer.observe(sectionRef.current)
     return () => observer.disconnect()
@@ -27,135 +47,280 @@ export default function PricingSection({ plans = [], section }) {
   const monthPlan = plans.find(p => p.name.toLowerCase().includes('gói tháng'))
 
   return (
-    <section id="pricing" className="py-14 md:py-28 bg-[#FFFDF6]" ref={sectionRef}>
-      <div className="w-full px-4 md:px-8 max-w-[1240px] mx-auto">
+    <section id="pricing" className="relative py-20 md:py-32 overflow-hidden" ref={sectionRef}>
+      {/* Luxury background */}
+      <div className="absolute inset-0" style={{
+        background: 'linear-gradient(180deg, #FFFDF8 0%, #FBF6EE 40%, #F5EFE3 100%)'
+      }} />
+      
+      {/* Decorative elements */}
+      <div className="absolute top-0 left-0 w-full h-px" style={{ background: 'linear-gradient(90deg, transparent 0%, #D4A574 50%, transparent 100%)', opacity: 0.3 }} />
+      <div className="absolute bottom-0 left-0 w-full h-px" style={{ background: 'linear-gradient(90deg, transparent 0%, #D4A574 50%, transparent 100%)', opacity: 0.3 }} />
+      
+      {/* Subtle pattern overlay */}
+      <div className="absolute inset-0 opacity-[0.015]" style={{
+        backgroundImage: `radial-gradient(circle at 1px 1px, #2A1A12 1px, transparent 0)`,
+        backgroundSize: '40px 40px'
+      }} />
+
+      <div className="relative w-full px-4 md:px-8 max-w-[1280px] mx-auto">
+        
         {/* Section Header */}
         <div
-          className="text-center mb-10 md:mb-16"
+          className="text-center mb-14 md:mb-20"
           style={{
             opacity: isVisible ? 1 : 0,
-            transform: isVisible ? 'translateY(0)' : 'translateY(-40px)',
-            transition: 'opacity 0.8s ease-out, transform 0.8s ease-out',
+            transform: isVisible ? 'translateY(0)' : 'translateY(-30px)',
+            transition: 'opacity 0.9s ease-out, transform 0.9s ease-out',
           }}
         >
-          <p className="text-[13px] font-semibold text-[#D45A2A] uppercase tracking-[0.2em] mb-3">
-            {t.pricing.sectionLabel}
-          </p>
-          <h2 className="font-heading text-2xl sm:text-3xl md:text-[2.5rem] font-bold text-[#111111] leading-tight mb-4">
+          {/* Decorative line + label */}
+          <div className="flex items-center justify-center gap-4 mb-5">
+            <div className="w-12 h-px bg-gradient-to-r from-transparent to-[#C4955A]" />
+            <p className="text-[11px] font-semibold uppercase tracking-[0.35em]" style={{ color: '#C4955A' }}>
+              {t.pricing.sectionLabel}
+            </p>
+            <div className="w-12 h-px bg-gradient-to-l from-transparent to-[#C4955A]" />
+          </div>
+          
+          <h2 className="font-heading text-2xl sm:text-3xl md:text-[2.6rem] font-bold text-[#1A1008] leading-[1.2] mb-5 max-w-3xl mx-auto">
             {t.pricing.sectionTitle}
           </h2>
+          
+          <div className="w-16 h-[2px] mx-auto rounded-full" style={{ background: 'linear-gradient(90deg, #C4955A, #D45A2A)' }} />
         </div>
 
-        {/* Pricing Layout (Table + Card) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        {/* Pricing Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           
-          {/* Left: Table (7/12) */}
+          {/* Left: Pricing Cards (7/12) */}
           <div
             className="lg:col-span-7"
             style={{
               opacity: isVisible ? 1 : 0,
-              transform: isVisible ? 'translateX(0) scale(1)' : 'translateX(-70px) scale(0.96)',
+              transform: isVisible ? 'translateX(0)' : 'translateX(-50px)',
               transition: 'opacity 1s cubic-bezier(0.16,1,0.3,1) 0.15s, transform 1s cubic-bezier(0.16,1,0.3,1) 0.15s',
             }}
           >
-            <div className="bg-white rounded-2xl border border-[#E8E2D2] overflow-hidden shadow-sm">
+            <div className="rounded-3xl overflow-hidden" style={{
+              background: '#FFFFFF',
+              border: '1px solid rgba(196, 149, 90, 0.15)',
+              boxShadow: '0 1px 3px rgba(26, 16, 8, 0.04), 0 12px 40px rgba(26, 16, 8, 0.06)'
+            }}>
               {/* Table Header */}
-              <div className="hidden md:grid grid-cols-[1fr_120px_140px_1fr] gap-0 bg-[#2A1A12] px-6 py-4 text-[13px] font-bold text-white uppercase tracking-wider">
-                <span>{t.pricing.tableHeaderSlot}</span>
-                <span className="text-center">{t.pricing.tableHeaderTime}</span>
-                <span className="text-center">{t.pricing.tableHeaderPrice}</span>
-                <span>{t.pricing.tableHeaderNotes}</span>
+              <div className="hidden md:grid grid-cols-[1.3fr_100px_140px_1.1fr] gap-0 px-8 py-4" style={{
+                background: 'linear-gradient(135deg, #1A1008 0%, #2A1A12 100%)'
+              }}>
+                <span className="text-[11px] font-semibold text-white/60 uppercase tracking-[0.15em]">{t.pricing.tableHeaderSlot}</span>
+                <span className="text-[11px] font-semibold text-white/60 uppercase tracking-[0.15em] text-center">{t.pricing.tableHeaderTime}</span>
+                <span className="text-[11px] font-semibold text-white/60 uppercase tracking-[0.15em] text-center">{t.pricing.tableHeaderPrice}</span>
+                <span className="text-[11px] font-semibold text-white/60 uppercase tracking-[0.15em]">{t.pricing.tableHeaderNotes}</span>
               </div>
 
               {/* Table Rows */}
-              <div className="divide-y divide-[#E8E2D2]">
-                {tablePlans.map((plan, index) => (
-                  <div 
-                    key={index}
-                    className={`p-5 md:px-6 md:py-5 transition-colors ${plan.name.toLowerCase().includes('cao điểm') ? 'bg-[#FFF4E8]' : 'hover:bg-[#F8F5E4]/50'}`}
-                  >
-                    {/* Mobile View */}
-                    <div className="md:hidden">
-                      <div className="flex justify-between items-start mb-2">
-                        <h3 className="font-bold text-[16px] text-[#111111]">{localize(plan, 'name', locale)}</h3>
-                        <span className="text-[18px] font-bold text-[#D45A2A]">{plan.price}</span>
-                      </div>
-                      <div className="flex justify-between text-[13px]">
-                        <span className="text-[#555555] font-medium">{plan.timeSlot}</span>
-                        <span className="text-[#888888]">{localize(plan, 'notes', locale)}</span>
-                      </div>
-                    </div>
+              <div>
+                {tablePlans.map((plan, index) => {
+                  const isHighlight = plan.name.toLowerCase().includes('cao điểm')
+                  const priceFormatted = formatPrice(plan.price)
+                  const hasNumericPrice = isNumericPrice(plan.price)
+                  const isLast = index === tablePlans.length - 1
 
-                    {/* Desktop View */}
-                    <div className="hidden md:grid grid-cols-[1fr_120px_140px_1fr] gap-0 items-center">
-                      <h3 className="font-bold text-[15px] text-[#111111]">{localize(plan, 'name', locale)}</h3>
-                      <span className="text-center text-[14px] text-[#555555] font-medium">{plan.timeSlot}</span>
-                      <span className="text-center text-[18px] font-bold text-[#D45A2A]">{plan.price}</span>
-                      <span className="text-[13px] text-[#888888]">{localize(plan, 'notes', locale)}</span>
+                  return (
+                    <div 
+                      key={index}
+                      className="group"
+                      style={{
+                        opacity: isVisible ? 1 : 0,
+                        transform: isVisible ? 'translateY(0)' : 'translateY(15px)',
+                        transition: `opacity 0.6s ease ${0.25 + index * 0.08}s, transform 0.6s ease ${0.25 + index * 0.08}s`,
+                        borderBottom: !isLast ? '1px solid rgba(196, 149, 90, 0.1)' : 'none',
+                      }}
+                    >
+                      {/* Mobile View */}
+                      <div className="md:hidden p-5" style={{
+                        background: isHighlight ? 'linear-gradient(135deg, #FFFBF5 0%, #FFF6EC 100%)' : undefined,
+                      }}>
+                        <div className="flex justify-between items-center mb-3">
+                          <div className="flex items-center gap-2.5">
+                            {isHighlight && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider" style={{
+                                background: 'linear-gradient(135deg, #D45A2A, #C4955A)',
+                                color: '#FFF',
+                              }}>
+                                <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z"/></svg>
+                                Hot
+                              </span>
+                            )}
+                            <h3 className="font-bold text-[15px] text-[#1A1008]">{localize(plan, 'name', locale)}</h3>
+                          </div>
+                          <div className="text-right shrink-0 ml-3">
+                            <span className="text-[22px] font-extrabold tabular-nums" style={{ color: '#D45A2A' }}>
+                              {priceFormatted}
+                            </span>
+                            {hasNumericPrice && <span className="text-[12px] font-medium text-[#C4955A] ml-0.5">đ</span>}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 text-[12px]">
+                          <span className="inline-flex items-center gap-1.5 text-[#777] font-medium">
+                            <svg className="w-3.5 h-3.5 text-[#C4955A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            {plan.timeSlot}
+                          </span>
+                          <span className="text-[#999]">•</span>
+                          <span className="text-[#999]">{localize(plan, 'notes', locale)}</span>
+                        </div>
+                      </div>
+
+                      {/* Desktop View */}
+                      <div 
+                        className="hidden md:grid grid-cols-[1.3fr_100px_140px_1.1fr] gap-0 items-center px-8 py-5 transition-all duration-300"
+                        style={{
+                          background: isHighlight 
+                            ? 'linear-gradient(135deg, #FFFBF5 0%, #FFF6EC 100%)'
+                            : undefined,
+                        }}
+                        onMouseEnter={(e) => { if (!isHighlight) e.currentTarget.style.background = 'rgba(196, 149, 90, 0.04)' }}
+                        onMouseLeave={(e) => { if (!isHighlight) e.currentTarget.style.background = '' }}
+                      >
+                        {/* Name */}
+                        <div className="flex items-center gap-3">
+                          {isHighlight && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider shrink-0" style={{
+                              background: 'linear-gradient(135deg, #D45A2A, #C4955A)',
+                              color: '#FFF',
+                            }}>
+                              <svg className="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20"><path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z"/></svg>
+                              Hot
+                            </span>
+                          )}
+                          <h3 className="font-bold text-[15px] text-[#1A1008] tracking-tight">{localize(plan, 'name', locale)}</h3>
+                        </div>
+
+                        {/* Time */}
+                        <span className="text-center text-[13px] text-[#777] font-medium">{plan.timeSlot}</span>
+
+                        {/* Price */}
+                        <div className="text-center">
+                          <span className="text-[22px] font-extrabold tabular-nums tracking-tight" style={{ color: '#D45A2A' }}>
+                            {priceFormatted}
+                          </span>
+                          {hasNumericPrice && <span className="text-[12px] font-semibold ml-0.5" style={{ color: '#C4955A' }}>đ</span>}
+                        </div>
+
+                        {/* Notes */}
+                        <span className="text-[13px] text-[#999] leading-relaxed">{localize(plan, 'notes', locale)}</span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
+              </div>
+
+              {/* Table Footer - subtle branding */}
+              <div className="px-8 py-3 text-center" style={{
+                background: 'linear-gradient(135deg, rgba(196, 149, 90, 0.05) 0%, rgba(212, 90, 42, 0.03) 100%)',
+                borderTop: '1px solid rgba(196, 149, 90, 0.08)',
+              }}>
+                <span className="text-[11px] font-medium tracking-wide" style={{ color: '#C4955A' }}>
+                  ✦ {locale === 'en' ? 'All prices are per court session' : 'Giá áp dụng cho mỗi lượt thuê sân'} ✦
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Right: Membership Card (5/12) */}
+          {/* Right: Premium Membership Card (5/12) */}
           <div
             className="lg:col-span-5"
             style={{
               opacity: isVisible ? 1 : 0,
-              transform: isVisible ? 'translateX(0) scale(1)' : 'translateX(70px) scale(0.96)',
+              transform: isVisible ? 'translateX(0) scale(1)' : 'translateX(50px) scale(0.96)',
               transition: 'opacity 1s cubic-bezier(0.16,1,0.3,1) 0.35s, transform 1s cubic-bezier(0.16,1,0.3,1) 0.35s',
             }}
           >
-
             {monthPlan && (
-              <div 
-                className="relative p-8 md:p-10 text-center transition-transform hover:-translate-y-2 duration-500"
-                style={{
-                  background: 'linear-gradient(180deg, #FFF9EE 0%, #FBEAD8 100%)',
-                  border: '1px solid rgba(212, 90, 42, 0.22)',
-                  boxShadow: '0 24px 70px rgba(212, 90, 42, 0.14)',
-                  borderRadius: '28px'
-                }}
-              >
-                {/* Badge */}
-                <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-5 py-1.5 bg-[#D45A2A] text-white text-[12px] font-bold uppercase tracking-widest rounded-full shadow-lg whitespace-nowrap">
-                  {t.pricing.mostPopular}
-                </div>
-
-                <h3 className="font-heading text-2xl md:text-3xl font-bold text-[#111111] mb-3 mt-2">
-                  {localize(monthPlan, 'name', locale)}
-                </h3>
-                <p className="text-[#555555] text-[14px] leading-relaxed mb-6">
-                  {localize(monthPlan, 'description', locale) || t.pricing.defaultMonthDesc}
-                </p>
+              <div className="relative transition-transform hover:-translate-y-2 duration-500">
+                {/* Glow effect behind */}
+                <div className="absolute -inset-3 rounded-[36px] opacity-40" style={{
+                  background: 'radial-gradient(ellipse at center, rgba(212, 90, 42, 0.15) 0%, transparent 70%)',
+                  filter: 'blur(20px)',
+                }} />
                 
-                <div className="mb-6 flex justify-center items-end gap-1">
-                  <span className="text-4xl md:text-5xl font-bold text-[#D45A2A]">{monthPlan.price?.split('/')[0] || monthPlan.price}</span>
-                  <span className="text-[#888888] font-medium text-lg mb-1">{t.pricing.perMonth}</span>
-                </div>
+                <div 
+                  className="relative p-8 md:p-10 text-center overflow-hidden"
+                  style={{
+                    background: 'linear-gradient(170deg, #1A1008 0%, #2A1A12 40%, #3A2518 100%)',
+                    borderRadius: '28px',
+                    border: '1px solid rgba(196, 149, 90, 0.25)',
+                    boxShadow: '0 24px 64px rgba(26, 16, 8, 0.35), inset 0 1px 0 rgba(196, 149, 90, 0.15)',
+                  }}
+                >
+                  {/* Subtle shimmer overlay */}
+                  <div className="absolute inset-0 rounded-[28px] opacity-[0.03]" style={{
+                    backgroundImage: `linear-gradient(135deg, transparent 25%, #C4955A 25%, #C4955A 50%, transparent 50%, transparent 75%, #C4955A 75%)`,
+                    backgroundSize: '20px 20px',
+                  }} />
 
-                <ul className="text-left space-y-4 mb-8 max-w-[260px] mx-auto">
-                  <li className="flex items-center gap-3 text-[#111111] font-medium">
-                    <svg className="w-5 h-5 text-[#D45A2A] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                    {localize(monthPlan, 'notes', locale) || t.pricing.feature1Default}
-                  </li>
-                  <li className="flex items-center gap-3 text-[#111111] font-medium">
-                    <svg className="w-5 h-5 text-[#D45A2A] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                    {t.pricing.feature2}
-                  </li>
-                  <li className="flex items-center gap-3 text-[#111111] font-medium">
-                    <svg className="w-5 h-5 text-[#D45A2A] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                    {t.pricing.feature3}
-                  </li>
-                </ul>
+                  {/* Badge */}
+                  <div className="absolute -top-px left-1/2 -translate-x-1/2">
+                    <div className="px-6 py-2 text-[10px] font-bold uppercase tracking-[0.25em] text-white whitespace-nowrap" style={{
+                      background: 'linear-gradient(135deg, #C4955A 0%, #D4A574 50%, #C4955A 100%)',
+                      borderRadius: '0 0 16px 16px',
+                      boxShadow: '0 4px 16px rgba(196, 149, 90, 0.4)',
+                    }}>
+                      ★ {t.pricing.mostPopular} ★
+                    </div>
+                  </div>
+
+                  <div className="relative pt-6">
+                    {/* Plan name */}
+                    <h3 className="font-heading text-2xl md:text-3xl font-bold text-white mb-2">
+                      {localize(monthPlan, 'name', locale)}
+                    </h3>
+                    
+                    <p className="text-white/50 text-[13px] leading-relaxed mb-8 max-w-[280px] mx-auto">
+                      {localize(monthPlan, 'description', locale) || t.pricing.defaultMonthDesc}
+                    </p>
+                    
+                    {/* Price */}
+                    <div className="mb-8 flex justify-center items-baseline gap-1.5">
+                      <span className="text-[42px] md:text-[52px] font-extrabold tabular-nums leading-none" style={{
+                        background: 'linear-gradient(180deg, #F0D4A8 0%, #C4955A 100%)',
+                        WebkitBackgroundClip: 'text',
+                        WebkitTextFillColor: 'transparent',
+                      }}>
+                        {formatPrice(monthPlan.price?.split('/')[0] || monthPlan.price)}
+                      </span>
+                      <div className="flex flex-col items-start">
+                        <span className="text-[16px] font-bold" style={{ color: '#C4955A' }}>đ</span>
+                        <span className="text-[12px] font-medium text-white/40">/{t.pricing.perMonth}</span>
+                      </div>
+                    </div>
+
+                    {/* Divider */}
+                    <div className="w-20 h-px mx-auto mb-8" style={{ background: 'linear-gradient(90deg, transparent, rgba(196, 149, 90, 0.4), transparent)' }} />
+
+                    {/* Features */}
+                    <ul className="text-left space-y-4 mb-8 max-w-[260px] mx-auto">
+                      {[
+                        localize(monthPlan, 'notes', locale) || t.pricing.feature1Default,
+                        t.pricing.feature2,
+                        t.pricing.feature3,
+                      ].map((feature, i) => (
+                        <li key={i} className="flex items-center gap-3 text-white/80 text-[14px] font-medium">
+                          <span className="w-5 h-5 rounded-full flex items-center justify-center shrink-0" style={{
+                            background: 'linear-gradient(135deg, rgba(196, 149, 90, 0.2), rgba(212, 90, 42, 0.15))',
+                            border: '1px solid rgba(196, 149, 90, 0.3)',
+                          }}>
+                            <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="#C4955A" strokeWidth={3}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                          </span>
+                          {feature}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -163,14 +328,14 @@ export default function PricingSection({ plans = [], section }) {
 
         {/* CTA Section */}
         <div
-          className="text-center mt-10 md:mt-16 max-w-2xl mx-auto"
+          className="text-center mt-14 md:mt-20 max-w-2xl mx-auto"
           style={{
             opacity: isVisible ? 1 : 0,
             transform: isVisible ? 'translateY(0)' : 'translateY(30px)',
             transition: 'opacity 0.8s ease-out 0.5s, transform 0.8s ease-out 0.5s',
           }}
         >
-          <p className="text-[15px] font-medium text-[#111111] mb-6">
+          <p className="text-[15px] font-medium text-[#555] mb-7 leading-relaxed">
             {t.pricing.ctaText}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -190,7 +355,10 @@ export default function PricingSection({ plans = [], section }) {
             {/* Phone Button */}
             <a
               href="tel:0909123456"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 h-[52px] px-8 bg-[#D45A2A] hover:bg-[#B8431D] text-white rounded-2xl font-bold text-[15px] transition-all duration-300 hover:shadow-[0_8px_20px_rgba(212,90,42,0.25)] hover:-translate-y-1"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 h-[52px] px-8 text-white rounded-2xl font-bold text-[15px] transition-all duration-300 hover:shadow-[0_8px_24px_rgba(196,149,90,0.3)] hover:-translate-y-1"
+              style={{
+                background: 'linear-gradient(135deg, #D45A2A 0%, #C4955A 100%)',
+              }}
             >
               <svg className="w-[20px] h-[20px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
