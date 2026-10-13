@@ -1,43 +1,35 @@
 'use server'
 
 import { v2 as cloudinary } from 'cloudinary'
+import { auth } from '@/lib/auth'
 
-cloudinary.config({
-  cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
-  api_key: process.env.CLOUDINARY_API_KEY,
-  api_secret: process.env.CLOUDINARY_API_SECRET,
-})
-
-export async function uploadImageToCloudinary(formData) {
-  try {
-    const file = formData.get('file')
-    const folder = formData.get('folder') || 'halopadel'
-
-    if (!file) {
-      return { success: false, error: 'Không tìm thấy file' }
-    }
-
-    const bytes = await file.arrayBuffer()
-    const buffer = Buffer.from(bytes)
-
-    return new Promise((resolve, reject) => {
-      const uploadStream = cloudinary.uploader.upload_stream(
-        {
-          folder: folder,
-        },
-        (error, result) => {
-          if (error) {
-            console.error('Cloudinary upload error:', error)
-            resolve({ success: false, error: 'Lỗi tải ảnh lên Cloudinary' })
-          } else {
-            resolve({ success: true, url: result.secure_url, publicId: result.public_id })
-          }
-        }
-      )
-      uploadStream.end(buffer)
-    })
-  } catch (error) {
-    console.error('Server action upload error:', error)
-    return { success: false, error: 'Lỗi xử lý file upload' }
+/**
+ * Tạo chữ ký để browser upload TRỰC TIẾP lên Cloudinary.
+ * Không gửi file qua server nữa vì Server Action giới hạn 1MB
+ * và Vercel giới hạn cứng 4.5MB cho mỗi request.
+ */
+export async function getCloudinarySignature(folder = 'halopadel') {
+  const session = await auth()
+  if (!session) {
+    return { success: false, error: 'Bạn cần đăng nhập để upload ảnh' }
   }
+
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+  const apiKey = process.env.CLOUDINARY_API_KEY
+  const apiSecret = process.env.CLOUDINARY_API_SECRET
+
+  const missing = []
+  if (!cloudName) missing.push('NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME')
+  if (!apiKey) missing.push('CLOUDINARY_API_KEY')
+  if (!apiSecret) missing.push('CLOUDINARY_API_SECRET')
+  if (missing.length) {
+    console.error('Cloudinary chưa được cấu hình, thiếu:', missing.join(', '))
+    return { success: false, error: `Chưa cấu hình Cloudinary (thiếu ${missing.join(', ')})` }
+  }
+
+  const timestamp = Math.round(Date.now() / 1000)
+  const paramsToSign = { folder, timestamp }
+  const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret)
+
+  return { success: true, cloudName, apiKey, timestamp, folder, signature }
 }

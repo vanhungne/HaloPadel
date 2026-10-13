@@ -3,7 +3,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import { uploadImageToCloudinary } from '@/actions/upload'
+import { toast } from 'react-hot-toast'
+import { uploadImage, isImageFile } from '@/lib/uploadImage'
 
 // Cấu hình marked để render markdown an toàn và đẹp
 marked.setOptions({
@@ -13,7 +14,8 @@ marked.setOptions({
 
 export default function MarkdownEditor({ value, onChange, placeholder = 'Nội dung bài viết...' }) {
   const [isPreview, setIsPreview] = useState(false)
-  const [isUploading, setIsUploading] = useState(false)
+  const [uploadState, setUploadState] = useState(null) // { current, total, stage, progress }
+  const isUploading = uploadState !== null
   const textareaRef = useRef(null)
   const fileInputRef = useRef(null)
 
@@ -34,9 +36,11 @@ export default function MarkdownEditor({ value, onChange, placeholder = 'Nội d
 
     const start = textarea.selectionStart
     const end = textarea.selectionEnd
-    const selectedText = value.substring(start, end)
+    // Đọc giá trị trực tiếp từ DOM để không bị stale khi chèn nhiều ảnh liên tiếp (async)
+    const current = textarea.value
+    const selectedText = current.substring(start, end)
     
-    const newText = value.substring(0, start) + before + selectedText + after + value.substring(end)
+    const newText = current.substring(0, start) + before + selectedText + after + current.substring(end)
     onChange(newText)
 
     // Đặt lại vị trí con trỏ sau khi React render xong
@@ -46,29 +50,50 @@ export default function MarkdownEditor({ value, onChange, placeholder = 'Nội d
     }, 0)
   }
 
-  // Upload nhiều ảnh vào nội dung
-  const handleImageUpload = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  // Upload một hoặc nhiều ảnh vào nội dung (chọn file, kéo thả, dán)
+  const uploadFiles = async (fileList) => {
+    const images = Array.from(fileList || []).filter(isImageFile)
+    if (!images.length) return
+    if (isUploading) {
+      toast.error('Đang tải ảnh, vui lòng đợi')
+      return
+    }
 
-    setIsUploading(true)
-    try {
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append('folder', 'halopadel/blog_content')
-
-      const result = await uploadImageToCloudinary(formData)
+    let successCount = 0
+    for (let i = 0; i < images.length; i++) {
+      const file = images[i]
+      setUploadState({ current: i + 1, total: images.length, stage: 'optimizing', progress: 0 })
+      const result = await uploadImage(file, 'halopadel/blog_content', {
+        onStage: (stage) => setUploadState((s) => s && { ...s, stage }),
+        onProgress: (progress) => setUploadState((s) => s && { ...s, progress }),
+      })
       if (result.success) {
-        insertText(`\n![Hình ảnh](${result.url})\n`)
+        const alt = (file.name || '').replace(/\.[^.]+$/, '').replace(/[[\]]/g, '') || 'Hình ảnh'
+        insertText(`\n![${alt}](${result.url})\n`)
+        successCount++
       } else {
-        alert(result.error || 'Lỗi tải ảnh')
+        toast.error(`${file.name}: ${result.error || 'Lỗi tải ảnh'}`)
       }
-    } catch (error) {
-      console.error(error)
-      alert('Đã xảy ra lỗi khi upload')
-    } finally {
-      setIsUploading(false)
-      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+
+    setUploadState(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    if (successCount) toast.success(successCount > 1 ? `Đã chèn ${successCount} ảnh` : 'Đã chèn ảnh')
+  }
+
+  const handlePaste = (e) => {
+    const files = Array.from(e.clipboardData?.files || []).filter(isImageFile)
+    if (files.length) {
+      e.preventDefault()
+      uploadFiles(files)
+    }
+  }
+
+  const handleDrop = (e) => {
+    const files = Array.from(e.dataTransfer?.files || []).filter(isImageFile)
+    if (files.length) {
+      e.preventDefault()
+      uploadFiles(files)
     }
   }
 
@@ -100,16 +125,19 @@ export default function MarkdownEditor({ value, onChange, placeholder = 'Nội d
             type="button" 
             onClick={() => fileInputRef.current?.click()} 
             disabled={isUploading}
-            className="flex items-center gap-1 p-1.5 text-[#D45A2A] font-medium hover:bg-[#FFF9EE] rounded transition-colors text-sm"
+            title="Chèn ảnh (có thể kéo thả hoặc dán Ctrl+V vào ô soạn thảo)"
+            className="flex items-center gap-1 p-1.5 text-[#D45A2A] font-medium hover:bg-[#FFF9EE] rounded transition-colors text-sm disabled:cursor-wait"
           >
             {isUploading ? (
               <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
             ) : (
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
             )}
-            Chèn ảnh
+            {isUploading
+              ? `${uploadState.total > 1 ? `Ảnh ${uploadState.current}/${uploadState.total} · ` : ''}${uploadState.stage === 'optimizing' ? 'Đang tối ưu...' : `${uploadState.progress}%`}`
+              : 'Chèn ảnh'}
           </button>
-          <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleImageUpload} />
+          <input type="file" accept="image/*,.heic,.heif" multiple className="hidden" ref={fileInputRef} onChange={(e) => uploadFiles(e.target.files)} />
         </div>
 
         <div className="flex gap-1 bg-gray-100 p-0.5 rounded-lg">
@@ -138,6 +166,8 @@ export default function MarkdownEditor({ value, onChange, placeholder = 'Nội d
             ref={textareaRef}
             value={value}
             onChange={(e) => onChange(e.target.value)}
+            onPaste={handlePaste}
+            onDrop={handleDrop}
             placeholder={placeholder}
             className="w-full h-full p-4 resize-none outline-none font-mono text-[14px] leading-relaxed text-[#111111] bg-white"
           />
