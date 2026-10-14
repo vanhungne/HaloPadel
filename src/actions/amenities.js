@@ -1,23 +1,36 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { revalidatePath } from 'next/cache'
+import { safeRevalidatePath } from '@/lib/safeRevalidate'
+import { VENUE_ID } from '@/lib/constants'
 
-const VENUE_ID = 1 // Default venue
+async function resolveVenueId() {
+  const venue = await prisma.venue.findFirst()
+  if (venue) return venue.id
+  const created = await prisma.venue.create({
+    data: {
+      name: 'HaloPadel',
+      slug: 'halopadel',
+      isActive: true,
+    }
+  })
+  return created.id
+}
 
 export async function getAmenities({ page = 1, limit = 10 } = {}) {
   try {
+    const venueId = await resolveVenueId()
     const skip = (page - 1) * limit
     
     const [amenities, total] = await Promise.all([
       prisma.amenity.findMany({
-        where: { venueId: VENUE_ID },
+        where: { venueId },
         orderBy: { displayOrder: 'asc' },
         skip,
         take: limit,
       }),
       prisma.amenity.count({
-        where: { venueId: VENUE_ID }
+        where: { venueId }
       })
     ])
     
@@ -35,60 +48,62 @@ export async function getAmenities({ page = 1, limit = 10 } = {}) {
 
 export async function createAmenity(data) {
   try {
+    const venueId = await resolveVenueId()
     const amenity = await prisma.amenity.create({
       data: {
-        venueId: VENUE_ID,
+        venueId,
         name: data.name,
         description: data.description || '',
         icon: data.icon || 'star', // default icon
         image: data.image || null,
-        isActive: data.isActive !== undefined ? data.isActive : true,
+        isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
         nameEn: data.nameEn || null,
         descriptionEn: data.descriptionEn || null,
       }
     })
-    revalidatePath('/admin/amenities')
-    revalidatePath('/')
+    safeRevalidatePath('/admin/amenities', '/')
     return { success: true, amenity }
   } catch (error) {
     console.error('Failed to create amenity:', error)
-    return { success: false, error: 'Lỗi khi thêm tiện ích' }
+    return { success: false, error: 'Lỗi khi thêm tiện ích: ' + (error?.message || '') }
   }
 }
 
 export async function updateAmenity(id, data) {
   try {
+    const amenityId = parseInt(id, 10)
     const amenity = await prisma.amenity.update({
-      where: { id },
+      where: { id: amenityId },
       data: {
         name: data.name,
         description: data.description,
         icon: data.icon,
         image: data.image,
-        isActive: data.isActive,
+        isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
         nameEn: data.nameEn || null,
         descriptionEn: data.descriptionEn || null,
       }
     })
-    revalidatePath('/admin/amenities')
-    revalidatePath('/')
+    safeRevalidatePath('/admin/amenities', '/')
     return { success: true, amenity }
   } catch (error) {
     console.error('Failed to update amenity:', error)
-    return { success: false, error: 'Lỗi khi cập nhật tiện ích' }
+    return { success: false, error: 'Lỗi khi cập nhật tiện ích: ' + (error?.message || '') }
   }
 }
 
 export async function deleteAmenity(id) {
   try {
+    const amenityId = parseInt(id, 10)
     await prisma.amenity.delete({
-      where: { id }
+      where: { id: amenityId }
     })
-    revalidatePath('/admin/amenities')
-    revalidatePath('/')
+    safeRevalidatePath('/admin/amenities', '/')
     return { success: true }
   } catch (error) {
     console.error('Failed to delete amenity:', error)
-    return { success: false, error: 'Lỗi khi xóa tiện ích' }
+    return { success: false, error: 'Lỗi khi xóa tiện ích: ' + (error?.message || '') }
   }
 }
+
+

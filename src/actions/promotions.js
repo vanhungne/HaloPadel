@@ -1,24 +1,37 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { revalidatePath } from 'next/cache'
+import { safeRevalidatePath } from '@/lib/safeRevalidate'
 import { slugify } from '@/lib/slugify'
+import { VENUE_ID } from '@/lib/constants'
 
-const VENUE_ID = 1
+async function resolveVenueId() {
+  const venue = await prisma.venue.findFirst()
+  if (venue) return venue.id
+  const created = await prisma.venue.create({
+    data: {
+      name: 'HaloPadel',
+      slug: 'halopadel',
+      isActive: true,
+    }
+  })
+  return created.id
+}
 
 export async function getPromotions({ page = 1, limit = 10 } = {}) {
   try {
+    const venueId = await resolveVenueId()
     const skip = (page - 1) * limit
     
     const [data, total] = await Promise.all([
       prisma.promotion.findMany({
-        where: { venueId: VENUE_ID, isDeleted: false },
+        where: { venueId, isDeleted: false },
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
       }),
       prisma.promotion.count({
-        where: { venueId: VENUE_ID, isDeleted: false },
+        where: { venueId, isDeleted: false },
       })
     ])
 
@@ -36,10 +49,11 @@ export async function getPromotions({ page = 1, limit = 10 } = {}) {
 
 export async function createPromotion(data) {
   try {
+    const venueId = await resolveVenueId()
     const slug = slugify(data.title)
     const promotion = await prisma.promotion.create({
       data: {
-        venueId: VENUE_ID,
+        venueId,
         title: data.title,
         slug: slug,
         banner: data.banner || '',
@@ -54,25 +68,25 @@ export async function createPromotion(data) {
         shortDescEn: data.shortDescEn || null,
         contentEn: data.contentEn || null,
         ctaTextEn: data.ctaTextEn || null,
-        isActive: data.isActive !== undefined ? data.isActive : true,
-        showOnHomepage: data.showOnHomepage !== undefined ? data.showOnHomepage : false,
-        displayOrder: data.displayOrder !== undefined ? parseInt(data.displayOrder) || 0 : 0,
+        isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
+        showOnHomepage: data.showOnHomepage !== undefined ? Boolean(data.showOnHomepage) : false,
+        displayOrder: data.displayOrder !== undefined ? parseInt(data.displayOrder, 10) || 0 : 0,
       }
     })
-    revalidatePath('/admin/promotions')
-    revalidatePath('/')
+    safeRevalidatePath('/admin/promotions', '/')
     return { success: true, promotion }
   } catch (error) {
     console.error('Failed to create promotion:', error)
-    return { success: false, error: 'Lỗi khi tạo khuyến mãi (Có thể tiêu đề bị trùng)' }
+    return { success: false, error: 'Lỗi khi tạo khuyến mãi (Có thể tiêu đề bị trùng): ' + (error?.message || '') }
   }
 }
 
 export async function updatePromotion(id, data) {
   try {
+    const promoId = parseInt(id, 10)
     const slug = slugify(data.title)
     const promotion = await prisma.promotion.update({
-      where: { id },
+      where: { id: promoId },
       data: {
         title: data.title,
         slug: slug,
@@ -88,31 +102,32 @@ export async function updatePromotion(id, data) {
         shortDescEn: data.shortDescEn || null,
         contentEn: data.contentEn || null,
         ctaTextEn: data.ctaTextEn || null,
-        isActive: data.isActive,
-        showOnHomepage: data.showOnHomepage,
-        displayOrder: data.displayOrder !== undefined ? parseInt(data.displayOrder) || 0 : 0,
+        isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
+        showOnHomepage: data.showOnHomepage !== undefined ? Boolean(data.showOnHomepage) : false,
+        displayOrder: data.displayOrder !== undefined ? parseInt(data.displayOrder, 10) || 0 : 0,
       }
     })
-    revalidatePath('/admin/promotions')
-    revalidatePath('/')
+    safeRevalidatePath('/admin/promotions', '/')
     return { success: true, promotion }
   } catch (error) {
     console.error('Failed to update promotion:', error)
-    return { success: false, error: 'Lỗi khi cập nhật khuyến mãi' }
+    return { success: false, error: 'Lỗi khi cập nhật khuyến mãi: ' + (error?.message || '') }
   }
 }
 
 export async function deletePromotion(id) {
   try {
+    const promoId = parseInt(id, 10)
     await prisma.promotion.update({
-      where: { id },
+      where: { id: promoId },
       data: { isDeleted: true, deletedAt: new Date() }
     })
-    revalidatePath('/admin/promotions')
-    revalidatePath('/')
+    safeRevalidatePath('/admin/promotions', '/')
     return { success: true }
   } catch (error) {
     console.error('Failed to delete promotion:', error)
-    return { success: false, error: 'Lỗi khi xóa khuyến mãi' }
+    return { success: false, error: 'Lỗi khi xóa khuyến mãi: ' + (error?.message || '') }
   }
 }
+
+

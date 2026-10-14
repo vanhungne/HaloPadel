@@ -3,7 +3,9 @@ const bcrypt = require('bcryptjs')
 
 const prisma = new PrismaClient()
 
-process.env.DATABASE_URL = "sqlserver://161.248.179.171:1433;database=halopadels;user=sa;password=P@delHubs2026!Str0ngSQL;trustServerCertificate=true"
+// Load env vars
+require('dotenv').config({ path: '.env' })
+
 
 async function main() {
   const email = 'halosportsid@gmail.com'

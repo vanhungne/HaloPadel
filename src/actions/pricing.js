@@ -1,23 +1,36 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { revalidatePath } from 'next/cache'
+import { safeRevalidatePath } from '@/lib/safeRevalidate'
+import { VENUE_ID } from '@/lib/constants'
 
-const VENUE_ID = 1
+async function resolveVenueId() {
+  const venue = await prisma.venue.findFirst()
+  if (venue) return venue.id
+  const created = await prisma.venue.create({
+    data: {
+      name: 'HaloPadel',
+      slug: 'halopadel',
+      isActive: true,
+    }
+  })
+  return created.id
+}
 
 export async function getPricingPlans({ page = 1, limit = 10 } = {}) {
   try {
+    const venueId = await resolveVenueId()
     const skip = (page - 1) * limit
     
     const [plans, total] = await Promise.all([
       prisma.pricingPlan.findMany({
-        where: { venueId: VENUE_ID },
+        where: { venueId },
         orderBy: { displayOrder: 'asc' },
         skip,
         take: limit,
       }),
       prisma.pricingPlan.count({
-        where: { venueId: VENUE_ID }
+        where: { venueId }
       })
     ])
     
@@ -35,9 +48,10 @@ export async function getPricingPlans({ page = 1, limit = 10 } = {}) {
 
 export async function createPricingPlan(data) {
   try {
+    const venueId = await resolveVenueId()
     const plan = await prisma.pricingPlan.create({
       data: {
-        venueId: VENUE_ID,
+        venueId,
         name: data.name,
         price: data.price || '',
         timeSlot: data.timeSlot || '',
@@ -46,17 +60,11 @@ export async function createPricingPlan(data) {
         nameEn: data.nameEn || null,
         descriptionEn: data.descriptionEn || null,
         notesEn: data.notesEn || null,
-        isActive: data.isActive !== undefined ? data.isActive : true,
+        isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
       }
     })
     
-    try {
-      revalidatePath('/admin/pricing')
-      revalidatePath('/')
-    } catch (revalError) {
-      console.error('revalidatePath error (non-critical):', revalError)
-    }
-    
+    safeRevalidatePath('/admin/pricing', '/')
     return { success: true, plan: JSON.parse(JSON.stringify(plan)) }
   } catch (error) {
     console.error('Failed to create pricing plan:', error)
@@ -66,8 +74,9 @@ export async function createPricingPlan(data) {
 
 export async function updatePricingPlan(id, data) {
   try {
+    const planId = parseInt(id, 10)
     const plan = await prisma.pricingPlan.update({
-      where: { id },
+      where: { id: planId },
       data: {
         name: data.name,
         price: data.price || '',
@@ -77,17 +86,11 @@ export async function updatePricingPlan(id, data) {
         nameEn: data.nameEn || null,
         descriptionEn: data.descriptionEn || null,
         notesEn: data.notesEn || null,
-        isActive: data.isActive,
+        isActive: data.isActive !== undefined ? Boolean(data.isActive) : true,
       }
     })
     
-    try {
-      revalidatePath('/admin/pricing')
-      revalidatePath('/')
-    } catch (revalError) {
-      console.error('revalidatePath error (non-critical):', revalError)
-    }
-    
+    safeRevalidatePath('/admin/pricing', '/')
     return { success: true, plan: JSON.parse(JSON.stringify(plan)) }
   } catch (error) {
     console.error('Failed to update pricing plan:', error)
@@ -97,20 +100,17 @@ export async function updatePricingPlan(id, data) {
 
 export async function deletePricingPlan(id) {
   try {
+    const planId = parseInt(id, 10)
     await prisma.pricingPlan.delete({
-      where: { id }
+      where: { id: planId }
     })
     
-    try {
-      revalidatePath('/admin/pricing')
-      revalidatePath('/')
-    } catch (revalError) {
-      console.error('revalidatePath error (non-critical):', revalError)
-    }
-    
+    safeRevalidatePath('/admin/pricing', '/')
     return { success: true }
   } catch (error) {
     console.error('Failed to delete pricing plan:', error)
     return { success: false, error: 'Lỗi khi xóa bảng giá: ' + (error?.message || 'Unknown error') }
   }
 }
+
+

@@ -1,9 +1,21 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { revalidatePath } from 'next/cache'
+import { safeRevalidatePath } from '@/lib/safeRevalidate'
+import { VENUE_ID } from '@/lib/constants'
 
-const VENUE_ID = 1
+async function resolveVenueId() {
+  const venue = await prisma.venue.findFirst()
+  if (venue) return venue.id
+  const created = await prisma.venue.create({
+    data: {
+      name: 'HaloPadel',
+      slug: 'halopadel',
+      isActive: true,
+    }
+  })
+  return created.id
+}
 
 const DEFAULT_PAGES = [
   { key: 'home', name: 'Trang chủ' },
@@ -17,9 +29,10 @@ const DEFAULT_PAGES = [
 
 export async function getSeoSettings() {
   try {
+    const venueId = await resolveVenueId()
     // Fetch existing settings
     const existingSettings = await prisma.seoSetting.findMany({
-      where: { venueId: VENUE_ID }
+      where: { venueId }
     })
 
     const existingKeys = existingSettings.map(s => s.pageKey)
@@ -31,7 +44,7 @@ export async function getSeoSettings() {
         missingPages.map(page => 
           prisma.seoSetting.create({
             data: {
-              venueId: VENUE_ID,
+              venueId,
               pageKey: page.key,
               metaTitle: `HaloPadel - ${page.name}`,
               metaDescription: `Khám phá ${page.name.toLowerCase()} tại HaloPadel. Sân thể thao đẳng cấp.`,
@@ -43,7 +56,7 @@ export async function getSeoSettings() {
 
     // Return the updated list sorted
     const finalSettings = await prisma.seoSetting.findMany({
-      where: { venueId: VENUE_ID }
+      where: { venueId }
     })
     
     // Map names to the settings for frontend display
@@ -62,8 +75,9 @@ export async function getSeoSettings() {
 
 export async function updateSeoSetting(id, data) {
   try {
+    const settingId = parseInt(id, 10)
     const setting = await prisma.seoSetting.update({
-      where: { id },
+      where: { id: settingId },
       data: {
         metaTitle: data.metaTitle,
         metaDescription: data.metaDescription,
@@ -72,11 +86,12 @@ export async function updateSeoSetting(id, data) {
         schemaMarkup: data.schemaMarkup,
       }
     })
-    revalidatePath('/admin/seo')
-    revalidatePath('/') // Revalidate homepage and potentially all other pages depending on routing
+    safeRevalidatePath('/admin/seo', '/')
     return { success: true, setting }
   } catch (error) {
     console.error('Failed to update SEO setting:', error)
-    return { success: false, error: 'Lỗi khi cập nhật cấu hình SEO' }
+    return { success: false, error: 'Lỗi khi cập nhật cấu hình SEO: ' + (error?.message || '') }
   }
 }
+
+

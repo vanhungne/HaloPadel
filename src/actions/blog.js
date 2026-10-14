@@ -1,24 +1,37 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { revalidatePath } from 'next/cache'
+import { safeRevalidatePath } from '@/lib/safeRevalidate'
 import { slugify } from '@/lib/slugify'
+import { VENUE_ID } from '@/lib/constants'
 
-const VENUE_ID = 1
+async function resolveVenueId() {
+  const venue = await prisma.venue.findFirst()
+  if (venue) return venue.id
+  const created = await prisma.venue.create({
+    data: {
+      name: 'HaloPadel',
+      slug: 'halopadel',
+      isActive: true,
+    }
+  })
+  return created.id
+}
 
 export async function getBlogPosts({ page = 1, limit = 10 } = {}) {
   try {
+    const venueId = await resolveVenueId()
     const skip = (page - 1) * limit
     
     const [data, total] = await Promise.all([
       prisma.blogPost.findMany({
-        where: { venueId: VENUE_ID, isDeleted: false },
+        where: { venueId, isDeleted: false },
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
       }),
       prisma.blogPost.count({
-        where: { venueId: VENUE_ID, isDeleted: false },
+        where: { venueId, isDeleted: false },
       })
     ])
 
@@ -36,10 +49,11 @@ export async function getBlogPosts({ page = 1, limit = 10 } = {}) {
 
 export async function createBlogPost(data) {
   try {
+    const venueId = await resolveVenueId()
     const slug = slugify(data.title)
     const post = await prisma.blogPost.create({
       data: {
-        venueId: VENUE_ID,
+        venueId,
         title: data.title,
         slug: slug,
         excerpt: data.excerpt || '',
@@ -48,26 +62,26 @@ export async function createBlogPost(data) {
         status: data.status || 'DRAFT', // PUBLISHED, DRAFT
         seoTitle: data.seoTitle || data.title,
         seoDescription: data.seoDescription || data.excerpt || '',
-        showOnHomepage: data.showOnHomepage !== undefined ? data.showOnHomepage : false,
+        showOnHomepage: data.showOnHomepage !== undefined ? Boolean(data.showOnHomepage) : false,
         titleEn: data.titleEn || null,
         excerptEn: data.excerptEn || null,
         contentEn: data.contentEn || null,
       }
     })
-    revalidatePath('/admin/blog')
-    revalidatePath('/')
+    safeRevalidatePath('/admin/blog', '/')
     return { success: true, post }
   } catch (error) {
     console.error('Failed to create blog post:', error)
-    return { success: false, error: 'Lỗi khi tạo bài viết (Có thể tiêu đề bị trùng)' }
+    return { success: false, error: 'Lỗi khi tạo bài viết (Có thể tiêu đề bị trùng): ' + (error?.message || '') }
   }
 }
 
 export async function updateBlogPost(id, data) {
   try {
+    const postId = parseInt(id, 10)
     const slug = slugify(data.title)
     const post = await prisma.blogPost.update({
-      where: { id },
+      where: { id: postId },
       data: {
         title: data.title,
         slug: slug,
@@ -77,32 +91,33 @@ export async function updateBlogPost(id, data) {
         status: data.status,
         seoTitle: data.seoTitle,
         seoDescription: data.seoDescription,
-        showOnHomepage: data.showOnHomepage,
+        showOnHomepage: data.showOnHomepage !== undefined ? Boolean(data.showOnHomepage) : false,
         titleEn: data.titleEn || null,
         excerptEn: data.excerptEn || null,
         contentEn: data.contentEn || null,
       }
     })
-    revalidatePath('/admin/blog')
-    revalidatePath('/')
+    safeRevalidatePath('/admin/blog', '/')
     return { success: true, post }
   } catch (error) {
     console.error('Failed to update blog post:', error)
-    return { success: false, error: 'Lỗi khi cập nhật bài viết' }
+    return { success: false, error: 'Lỗi khi cập nhật bài viết: ' + (error?.message || '') }
   }
 }
 
 export async function deleteBlogPost(id) {
   try {
+    const postId = parseInt(id, 10)
     await prisma.blogPost.update({
-      where: { id },
+      where: { id: postId },
       data: { isDeleted: true, deletedAt: new Date() }
     })
-    revalidatePath('/admin/blog')
-    revalidatePath('/')
+    safeRevalidatePath('/admin/blog', '/')
     return { success: true }
   } catch (error) {
     console.error('Failed to delete blog post:', error)
-    return { success: false, error: 'Lỗi khi xóa bài viết' }
+    return { success: false, error: 'Lỗi khi xóa bài viết: ' + (error?.message || '') }
   }
 }
+
+

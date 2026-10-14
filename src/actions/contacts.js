@@ -1,15 +1,28 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
-import { revalidatePath } from 'next/cache'
+import { safeRevalidatePath } from '@/lib/safeRevalidate'
+import { VENUE_ID } from '@/lib/constants'
 
-const VENUE_ID = 1
+async function resolveVenueId() {
+  const venue = await prisma.venue.findFirst()
+  if (venue) return venue.id
+  const created = await prisma.venue.create({
+    data: {
+      name: 'HaloPadel',
+      slug: 'halopadel',
+      isActive: true,
+    }
+  })
+  return created.id
+}
 
 export async function createContact(data) {
   try {
+    const venueId = await resolveVenueId()
     const contact = await prisma.contact.create({
       data: {
-        venueId: VENUE_ID,
+        venueId,
         fullName: data.fullName,
         phone: data.phone,
         message: data.message,
@@ -17,10 +30,11 @@ export async function createContact(data) {
         status: 'NEW'
       }
     })
+    safeRevalidatePath('/admin/contacts', '/admin')
     return { success: true }
   } catch (error) {
     console.error('Failed to create contact:', error)
-    return { success: false, error: 'Lỗi gửi yêu cầu' }
+    return { success: false, error: 'Lỗi gửi yêu cầu: ' + (error?.message || '') }
   }
 }
 
@@ -47,15 +61,17 @@ export async function getContacts() {
 
 export async function updateContactStatus(id, status) {
   try {
+    const contactId = parseInt(id, 10)
     await prisma.contact.update({
-      where: { id },
+      where: { id: contactId },
       data: { status }
     })
-    revalidatePath('/admin/contacts')
-    revalidatePath('/admin')
+    safeRevalidatePath('/admin/contacts', '/admin')
     return { success: true }
   } catch (error) {
     console.error('Failed to update contact status:', error)
-    return { success: false, error: 'Lỗi khi cập nhật trạng thái' }
+    return { success: false, error: 'Lỗi khi cập nhật trạng thái: ' + (error?.message || '') }
   }
 }
+
+
