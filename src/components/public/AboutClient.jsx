@@ -3,9 +3,11 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import { getOpeningHoursSummary } from '@/lib/openingHours'
 
 export default function AboutClient({ venue }) {
-  const { t } = useLanguage()
+  const { t, locale } = useLanguage()
+  const hoursSummary = getOpeningHoursSummary(venue?.openingHours, locale, t.about.stats.hours)
 
   return (
     <div className="bg-[#FFFDF6] overflow-hidden">
@@ -59,7 +61,7 @@ export default function AboutClient({ venue }) {
           </div>
           <div className="text-center px-4">
             <div className="font-heading text-4xl md:text-5xl font-bold text-[#D45A2A] mb-2">16h</div>
-            <div className="text-[14px] md:text-[16px] font-medium text-white/80">{t.about.stats.hours}</div>
+            <div className="text-[14px] md:text-[16px] font-medium text-white/80">{hoursSummary}</div>
           </div>
           <div className="text-center px-4">
             <div className="font-heading text-4xl md:text-5xl font-bold text-[#D45A2A] mb-2">100+</div>

@@ -11,7 +11,9 @@ export async function generateMetadata() {
 }
 
 async function getAboutData() {
-  const venue = await prisma.venue.findFirst({ where: { id: VENUE_ID, isActive: true } })
+  const venue =
+    (await prisma.venue.findFirst({ where: { id: VENUE_ID, isActive: true } })) ||
+    (await prisma.venue.findFirst({ where: { isActive: true } }))
   return { venue }
 }
 

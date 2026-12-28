@@ -6,9 +6,14 @@ import { prisma } from '@/lib/prisma'
 import { VENUE_ID } from '@/lib/constants'
 
 async function getVenue() {
-  return await prisma.venue.findFirst({
-    where: { id: VENUE_ID, isActive: true },
-  })
+  return (
+    (await prisma.venue.findFirst({
+      where: { id: VENUE_ID, isActive: true },
+    })) ||
+    (await prisma.venue.findFirst({
+      where: { isActive: true },
+    }))
+  )
 }
 
 export default async function PublicLayout({ children }) {

@@ -1,6 +1,7 @@
 'use server'
 
 import { prisma } from '@/lib/prisma'
+import { revalidatePath } from 'next/cache'
 import { safeRevalidatePath } from '@/lib/safeRevalidate'
 import { VENUE_ID } from '@/lib/constants'
 
@@ -51,6 +52,7 @@ export async function updateVenue(data) {
       googleMapsUrl: data.googleMapsUrl || '',
       openingHours: data.openingHours || '',
       facebook: data.facebook || '',
+      instagram: data.instagram || '',
       tiktok: data.tiktok || '',
     }
 
@@ -69,7 +71,10 @@ export async function updateVenue(data) {
       })
     }
 
-    safeRevalidatePath('/admin/venue', '/')
+    safeRevalidatePath('/admin/venue', '/', '/lien-he', '/gioi-thieu')
+    try {
+      revalidatePath('/', 'layout')
+    } catch {}
     return { success: true, venue }
   } catch (error) {
     console.error('Failed to update venue:', error)

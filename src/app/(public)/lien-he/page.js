@@ -12,9 +12,14 @@ export async function generateMetadata() {
 }
 
 async function getVenueData() {
-  return prisma.venue.findUnique({
-    where: { id: VENUE_ID },
-  })
+  return (
+    (await prisma.venue.findUnique({
+      where: { id: VENUE_ID },
+    })) ||
+    (await prisma.venue.findFirst({
+      where: { isActive: true },
+    }))
+  )
 }
 
 export default async function ContactPage() {

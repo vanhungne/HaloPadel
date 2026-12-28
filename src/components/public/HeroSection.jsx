@@ -3,9 +3,11 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import { getOpeningHoursSummary } from '@/lib/openingHours'
 
 export default function HeroSection({ venue, heroImage }) {
-  const { t } = useLanguage()
+  const { t, locale } = useLanguage()
+  const hoursSummary = getOpeningHoursSummary(venue?.openingHours, locale, t.hero.dailyHours)
 
   return (
     <section
@@ -199,7 +201,7 @@ export default function HeroSection({ venue, heroImage }) {
                     <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                     </div>
-                    {t.hero.dailyHours}
+                    {hoursSummary}
                   </li>
                   <li className="flex items-center gap-3 text-[15px] font-medium">
                     <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">

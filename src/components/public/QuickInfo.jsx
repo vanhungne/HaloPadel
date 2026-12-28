@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
+import { getOpeningHoursSummary } from '@/lib/openingHours'
 
 export default function QuickInfo({ venue }) {
-  const { t } = useLanguage()
+  const { t, locale } = useLanguage()
   const [isVisible, setIsVisible] = useState(false)
   const sectionRef = useRef(null)
 
@@ -24,15 +25,11 @@ export default function QuickInfo({ venue }) {
 
   if (!venue) return null
 
-  let hoursValue = `06:00 – 22:00 ${t.common.everyDay}`
-  try {
-    if (venue.openingHours) {
-      const parsed = JSON.parse(venue.openingHours)
-      if (parsed.length > 0) {
-        hoursValue = `${parsed[0].open} – ${parsed[0].close} ${t.common.everyDay}`
-      }
-    }
-  } catch (e) {}
+  const hoursValue = getOpeningHoursSummary(
+    venue.openingHours,
+    locale,
+    `06:00 – 22:00 ${t.common.everyDay}`
+  )
 
   const items = [
     {

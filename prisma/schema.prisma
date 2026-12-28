@@ -51,6 +51,7 @@ model Venue {
   zalo            String?  @db.NVarChar(100)
   email           String?  @db.NVarChar(255)
   facebook        String?  @db.NVarChar(500)
+  instagram       String?  @db.NVarChar(500)
   tiktok          String?  @db.NVarChar(500)
   address         String?  @db.NVarChar(500)
   googleMapsUrl   String?  @db.NVarChar(1000)

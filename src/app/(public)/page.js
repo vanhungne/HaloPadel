@@ -23,7 +23,9 @@ async function getLandingData() {
 
   const [venue, sections, heroImage, galleryImages, amenities, pricingPlans, promotions, announcements, blogPosts] = await Promise.all([
     // Venue info
-    prisma.venue.findFirst({ where: { id: VENUE_ID, isActive: true } }),
+    prisma.venue.findFirst({ where: { id: VENUE_ID, isActive: true } }).then(
+      (v) => v || prisma.venue.findFirst({ where: { isActive: true } })
+    ),
 
     // Landing sections config
     prisma.landingSection.findMany({

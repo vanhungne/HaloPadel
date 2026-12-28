@@ -2,11 +2,13 @@
 
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { localize, localizeStrict } from '@/lib/i18n/localize'
+import { getOpeningHoursSummary } from '@/lib/openingHours'
 import Image from 'next/image'
 import { useState, useEffect, useRef } from 'react'
 
 export default function GoogleMap({ venue, section }) {
   const { t, locale } = useLanguage()
+  const hoursSummary = getOpeningHoursSummary(venue?.openingHours, locale, t.map.defaultHours)
   const [isVisible, setIsVisible] = useState(false)
   const sectionRef = useRef(null)
 
@@ -127,7 +129,7 @@ export default function GoogleMap({ venue, section }) {
                 { icon: 'M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z', label: t.map.hotlineLabel, value: venue?.hotline || '0909 123 456', href: venue?.hotline ? `tel:${venue.hotline}` : 'tel:0909123456' },
                 { icon: 'M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z', label: t.map.zaloLabel, value: venue?.zalo || '0909123456', href: venue?.zalo ? `https://zalo.me/${venue.zalo}` : 'https://zalo.me/0909123456', target: '_blank' },
                 { icon: 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z', label: t.map.emailLabel, value: venue?.email || 'info@halopadel.vn', href: venue?.email ? `mailto:${venue.email}` : 'mailto:info@halopadel.vn' },
-                { icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z', label: t.map.hoursLabel, value: t.map.defaultHours },
+                { icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z', label: t.map.hoursLabel, value: hoursSummary },
               ].filter(i => i.value).map((item, i) => (
                 <div key={i} className="flex items-start gap-4">
                   <div className="w-10 h-10 rounded-xl bg-[#FFF9EE] flex items-center justify-center shrink-0 text-[#D45A2A] border border-[#D45A2A]/10">
@@ -197,7 +199,7 @@ export default function GoogleMap({ venue, section }) {
             <svg className="w-4 h-4 text-[#D45A2A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            {t.map.defaultHours}
+            {hoursSummary}
           </div>
           <div className="flex items-center gap-2 bg-[#FFF9EE] px-4 py-2 rounded-xl border border-[#D45A2A]/10 text-[13px] font-semibold text-[#111111]">
             <svg className="w-4 h-4 text-[#D45A2A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
