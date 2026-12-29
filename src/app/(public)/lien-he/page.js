@@ -1,5 +1,4 @@
-import { prisma } from '@/lib/prisma'
-import { VENUE_ID } from '@/lib/constants'
+import { findPublicVenue } from '@/lib/venue'
 import GoogleMap from '@/components/public/GoogleMap'
 import ContactPageHeader from '@/components/public/ContactPageHeader'
 
@@ -12,14 +11,7 @@ export async function generateMetadata() {
 }
 
 async function getVenueData() {
-  return (
-    (await prisma.venue.findUnique({
-      where: { id: VENUE_ID },
-    })) ||
-    (await prisma.venue.findFirst({
-      where: { isActive: true },
-    }))
-  )
+  return findPublicVenue({ activeOnly: false })
 }
 
 export default async function ContactPage() {

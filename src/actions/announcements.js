@@ -3,20 +3,7 @@
 import { prisma } from '@/lib/prisma'
 import { safeRevalidatePath } from '@/lib/safeRevalidate'
 import { slugify } from '@/lib/slugify'
-import { VENUE_ID } from '@/lib/constants'
-
-async function resolveVenueId() {
-  const venue = await prisma.venue.findFirst()
-  if (venue) return venue.id
-  const created = await prisma.venue.create({
-    data: {
-      name: 'HaloPadel',
-      slug: 'halopadel',
-      isActive: true,
-    }
-  })
-  return created.id
-}
+import { resolveVenueId } from '@/lib/venue'
 
 export async function getAnnouncements({ page = 1, limit = 10 } = {}) {
   try {

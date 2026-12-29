@@ -4,28 +4,44 @@ import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { safeRevalidatePath } from '@/lib/safeRevalidate'
 import { VENUE_ID } from '@/lib/constants'
+import { VENUE_BASE_SELECT, isMissingColumnError } from '@/lib/venue'
+
+async function queryAdminVenue(select) {
+  let venue = await prisma.venue.findFirst({
+    where: { id: VENUE_ID },
+    ...(select ? { select } : {}),
+  })
+
+  if (!venue) {
+    venue = await prisma.venue.findFirst({
+      ...(select ? { select } : {}),
+    })
+  }
+
+  if (!venue) {
+    // Create default if not exists (do not pass explicit id so MSSQL identity works)
+    venue = await prisma.venue.create({
+      data: {
+        name: 'HaloPadel',
+        slug: 'halopadel',
+        isActive: true,
+      },
+      ...(select ? { select } : {}),
+    })
+  }
+  return venue
+}
 
 export async function getVenue() {
   try {
-    let venue = await prisma.venue.findUnique({
-      where: { id: VENUE_ID }
-    })
-    
-    if (!venue) {
-      venue = await prisma.venue.findFirst()
+    try {
+      return await queryAdminVenue(undefined)
+    } catch (error) {
+      if (!isMissingColumnError(error, 'instagram')) throw error
+      console.warn('[getVenue] Column "instagram" missing in DB; falling back to VENUE_BASE_SELECT')
+      const fallback = await queryAdminVenue(VENUE_BASE_SELECT)
+      return fallback ? { ...fallback, instagram: null } : null
     }
-
-    if (!venue) {
-      // Create default if not exists (do not pass explicit id so MSSQL identity works)
-      venue = await prisma.venue.create({
-        data: {
-          name: 'HaloPadel',
-          slug: 'halopadel',
-          isActive: true
-        }
-      })
-    }
-    return venue
   } catch (error) {
     console.error('Failed to get venue:', error)
     throw new Error('Không thể tải thông tin sân')
@@ -34,15 +50,18 @@ export async function getVenue() {
 
 export async function updateVenue(data) {
   try {
-    let venue = await prisma.venue.findUnique({
-      where: { id: VENUE_ID }
+    let venue = await prisma.venue.findFirst({
+      where: { id: VENUE_ID },
+      select: { id: true },
     })
 
     if (!venue) {
-      venue = await prisma.venue.findFirst()
+      venue = await prisma.venue.findFirst({
+        select: { id: true },
+      })
     }
 
-    const payload = {
+    const basePayload = {
       name: data.name || 'HaloPadel',
       shortDesc: data.shortDesc || '',
       hotline: data.hotline || '',
@@ -52,30 +71,47 @@ export async function updateVenue(data) {
       googleMapsUrl: data.googleMapsUrl || '',
       openingHours: data.openingHours || '',
       facebook: data.facebook || '',
-      instagram: data.instagram || '',
       tiktok: data.tiktok || '',
     }
 
-    if (venue) {
-      venue = await prisma.venue.update({
-        where: { id: venue.id },
-        data: payload
-      })
-    } else {
-      venue = await prisma.venue.create({
+    const fullPayload = {
+      ...basePayload,
+      instagram: data.instagram || '',
+    }
+
+    const persistVenue = async (payload, select) => {
+      if (venue) {
+        return prisma.venue.update({
+          where: { id: venue.id },
+          data: payload,
+          ...(select ? { select } : {}),
+        })
+      }
+      return prisma.venue.create({
         data: {
           slug: 'halopadel',
           isActive: true,
-          ...payload
-        }
+          ...payload,
+        },
+        ...(select ? { select } : {}),
       })
+    }
+
+    let savedVenue
+    try {
+      savedVenue = await persistVenue(fullPayload, undefined)
+    } catch (error) {
+      if (!isMissingColumnError(error, 'instagram')) throw error
+      console.warn('[updateVenue] Column "instagram" missing in DB; saving without instagram')
+      const fallbackVenue = await persistVenue(basePayload, VENUE_BASE_SELECT)
+      savedVenue = { ...fallbackVenue, instagram: null }
     }
 
     safeRevalidatePath('/admin/venue', '/', '/lien-he', '/gioi-thieu')
     try {
       revalidatePath('/', 'layout')
     } catch {}
-    return { success: true, venue }
+    return { success: true, venue: savedVenue }
   } catch (error) {
     console.error('Failed to update venue:', error)
     return { success: false, error: 'Không thể cập nhật thông tin sân: ' + (error?.message || '') }

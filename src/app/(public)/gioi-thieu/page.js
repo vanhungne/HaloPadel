@@ -1,5 +1,4 @@
-import { prisma } from '@/lib/prisma'
-import { VENUE_ID } from '@/lib/constants'
+import { findPublicVenue } from '@/lib/venue'
 import AboutClient from '@/components/public/AboutClient'
 
 import { getSeoMetadata, SchemaMarkup } from '@/lib/seo'
@@ -11,9 +10,7 @@ export async function generateMetadata() {
 }
 
 async function getAboutData() {
-  const venue =
-    (await prisma.venue.findFirst({ where: { id: VENUE_ID, isActive: true } })) ||
-    (await prisma.venue.findFirst({ where: { isActive: true } }))
+  const venue = await findPublicVenue({ activeOnly: true })
   return { venue }
 }
 

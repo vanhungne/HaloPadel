@@ -2,20 +2,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { safeRevalidatePath } from '@/lib/safeRevalidate'
-import { VENUE_ID } from '@/lib/constants'
-
-async function resolveVenueId() {
-  const venue = await prisma.venue.findFirst()
-  if (venue) return venue.id
-  const created = await prisma.venue.create({
-    data: {
-      name: 'HaloPadel',
-      slug: 'halopadel',
-      isActive: true,
-    }
-  })
-  return created.id
-}
+import { resolveVenueId } from '@/lib/venue'
 
 const DEFAULT_PAGES = [
   { key: 'home', name: 'Trang chủ' },

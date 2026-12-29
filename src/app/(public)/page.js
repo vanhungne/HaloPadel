@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { VENUE_ID } from '@/lib/constants'
+import { findPublicVenue } from '@/lib/venue'
 import HeroSection from '@/components/public/HeroSection'
 import QuickInfo from '@/components/public/QuickInfo'
 import FeaturedGallery from '@/components/public/FeaturedGallery'
@@ -23,9 +24,7 @@ async function getLandingData() {
 
   const [venue, sections, heroImage, galleryImages, amenities, pricingPlans, promotions, announcements, blogPosts] = await Promise.all([
     // Venue info
-    prisma.venue.findFirst({ where: { id: VENUE_ID, isActive: true } }).then(
-      (v) => v || prisma.venue.findFirst({ where: { isActive: true } })
-    ),
+    findPublicVenue({ activeOnly: true }),
 
     // Landing sections config
     prisma.landingSection.findMany({

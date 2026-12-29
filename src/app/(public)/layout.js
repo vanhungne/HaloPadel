@@ -2,22 +2,10 @@ import Header from '@/components/public/Header'
 import Footer from '@/components/public/Footer'
 import FloatingCTA from '@/components/public/FloatingCTA'
 import { LanguageProvider } from '@/components/providers/LanguageProvider'
-import { prisma } from '@/lib/prisma'
-import { VENUE_ID } from '@/lib/constants'
-
-async function getVenue() {
-  return (
-    (await prisma.venue.findFirst({
-      where: { id: VENUE_ID, isActive: true },
-    })) ||
-    (await prisma.venue.findFirst({
-      where: { isActive: true },
-    }))
-  )
-}
+import { findPublicVenue } from '@/lib/venue'
 
 export default async function PublicLayout({ children }) {
-  const venue = await getVenue()
+  const venue = await findPublicVenue({ activeOnly: true })
 
   return (
     <LanguageProvider>

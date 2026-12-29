@@ -126,7 +126,7 @@ export default function FeaturedGallery({ images = [], section }) {
                 {/* Image */}
                 <Image
                   src={img.url}
-                  alt={img.caption}
+                  alt={img.caption || 'Hình ảnh sân Padel'}
                   fill
                   className="object-cover transition-transform duration-[800ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.08]"
                   sizes={index === 0 ? '(max-width: 768px) 100vw, 50vw' : '(max-width: 768px) 100vw, 25vw'}
@@ -241,7 +241,7 @@ export default function FeaturedGallery({ images = [], section }) {
           >
             <Image
               src={selectedImage.url}
-              alt={selectedImage.caption}
+              alt={selectedImage.caption || 'Hình ảnh sân Padel'}
               fill
               className="object-contain bg-black/60"
               sizes="100vw"

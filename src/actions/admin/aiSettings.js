@@ -2,22 +2,9 @@
 
 import { prisma } from '@/lib/prisma'
 import { resetDailyQuotas } from '@/lib/ai/keyRotation'
-import { VENUE_ID } from '@/lib/constants'
 import { encryptApiKey, maskApiKey } from '@/lib/ai/encryption'
 import { safeRevalidatePath } from '@/lib/safeRevalidate'
-
-async function resolveVenueId() {
-  const venue = await prisma.venue.findFirst()
-  if (venue) return venue.id
-  const created = await prisma.venue.create({
-    data: {
-      name: 'HaloPadel',
-      slug: 'halopadel',
-      isActive: true,
-    }
-  })
-  return created.id
-}
+import { resolveVenueId } from '@/lib/venue'
 
 // AI SETTINGS (GENERAL)
 
