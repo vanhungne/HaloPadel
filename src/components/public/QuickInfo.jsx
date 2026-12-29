@@ -2,12 +2,20 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useLanguage } from '@/components/providers/LanguageProvider'
-import { getOpeningHoursSummary } from '@/lib/openingHours'
+import {
+  groupOpeningHours,
+  getLocalizedSchedule,
+  getTodayOpeningStatus,
+} from '@/lib/openingHours'
+import { useClientNow } from '@/lib/useLiveClock'
 
 export default function QuickInfo({ venue }) {
   const { t, locale } = useLanguage()
   const [isVisible, setIsVisible] = useState(false)
+  const [isPopoverOpen, setIsPopoverOpen] = useState(false)
   const sectionRef = useRef(null)
+  const popoverRef = useRef(null)
+  const clientNow = useClientNow()
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -23,13 +31,25 @@ export default function QuickInfo({ venue }) {
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    if (!isPopoverOpen) return
+    const handleClickOutside = (e) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target)) {
+        setIsPopoverOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [isPopoverOpen])
+
   if (!venue) return null
 
-  const hoursValue = getOpeningHoursSummary(
-    venue.openingHours,
-    locale,
-    `06:00 – 22:00 ${t.common.everyDay}`
-  )
+  const groups = groupOpeningHours(venue.openingHours, locale)
+  const allDays = getLocalizedSchedule(venue.openingHours, locale)
+  const isUniformWeek = groups.length === 1 && groups[0].isAll7Days
+  const liveStatus = clientNow
+    ? getTodayOpeningStatus(venue.openingHours, locale, clientNow)
+    : null
 
   const items = [
     {
@@ -69,6 +89,7 @@ export default function QuickInfo({ venue }) {
       target: '_blank',
     },
     {
+      isHoursCard: true,
       icon: (
         <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="12" r="10" />
@@ -76,8 +97,7 @@ export default function QuickInfo({ venue }) {
         </svg>
       ),
       label: t.quickInfo.openingHours,
-      value: hoursValue,
-      description: t.quickInfo.openingHoursDesc,
+      value: 'hours',
     },
   ].filter((item) => item.value)
 
@@ -88,7 +108,8 @@ export default function QuickInfo({ venue }) {
           {items.map((item, index) => (
             <div
               key={index}
-              className="bg-[#FFF9EE] rounded-[18px] sm:rounded-[22px] p-4 sm:p-6 group hover:-translate-y-1 transition-[transform,box-shadow] duration-300"
+              ref={item.isHoursCard ? popoverRef : undefined}
+              className="relative bg-[#FFF9EE] rounded-[18px] sm:rounded-[22px] p-4 sm:p-6 group hover:-translate-y-1 transition-[transform,box-shadow] duration-300"
               style={{
                 border: '1px solid rgba(58, 36, 24, 0.08)',
                 boxShadow: '0 8px 30px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.02)',
@@ -101,31 +122,179 @@ export default function QuickInfo({ venue }) {
                 <div className="w-12 h-12 rounded-full bg-[#D45A2A]/10 group-hover:bg-[#D45A2A]/15 flex items-center justify-center shrink-0 text-[#D45A2A] transition-colors duration-300">
                   {item.icon}
                 </div>
-                <div className="min-w-0 pt-1">
-                  <p className="text-[11px] text-[#888888] font-bold uppercase tracking-[0.12em] mb-1.5">
-                    {item.label}
-                  </p>
-                  {item.href ? (
-                    <a
-                      href={item.href}
-                      target={item.target}
-                      rel={item.target === '_blank' ? 'noopener noreferrer' : undefined}
-                      className="text-[14px] font-bold text-[#111111] hover:text-[#D45A2A] transition-colors break-words leading-snug block mb-1"
-                    >
-                      {item.value}
-                    </a>
-                  ) : (
-                    <p className="text-[14px] font-bold text-[#111111] break-words leading-snug block mb-1">
-                      {item.value}
+
+                {item.isHoursCard ? (
+                  <div className="min-w-0 flex-1 pt-1">
+                    <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                      <p className="text-[11px] text-[#888888] font-bold uppercase tracking-[0.12em]">
+                        {item.label}
+                      </p>
+                      {liveStatus && (
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-bold ${
+                            liveStatus.isOpenNow ? 'text-emerald-600' : 'text-amber-600'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              liveStatus.isOpenNow ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                            }`}
+                          />
+                          {liveStatus.isOpenNow
+                            ? locale === 'en'
+                              ? 'Open'
+                              : 'Đang mở'
+                            : locale === 'en'
+                              ? 'Closed'
+                              : 'Ngoài giờ'}
+                        </span>
+                      )}
+                    </div>
+
+                    {isUniformWeek ? (
+                      <>
+                        <p className="text-[14px] font-bold text-[#111111] leading-snug block mb-1 tabular-nums">
+                          {groups[0].isClosed
+                            ? locale === 'en'
+                              ? 'Temporarily closed'
+                              : 'Tạm đóng cửa'
+                            : `${groups[0].time} ${t.common.everyDay}`}
+                        </p>
+                        <p className="text-[12.5px] text-[#555555] leading-snug">
+                          {t.quickInfo.openingHoursDesc}
+                        </p>
+                      </>
+                    ) : groups.length === 2 ? (
+                      <div className="space-y-1">
+                        {groups.map((g, gIdx) => {
+                          const isTodayGroup = liveStatus && g.jsDays.includes(liveStatus.jsDay)
+                          return (
+                            <div
+                              key={gIdx}
+                              className="flex items-center justify-between gap-2 text-[12.5px] leading-snug"
+                            >
+                              <span
+                                className={`font-medium truncate ${
+                                  isTodayGroup ? 'text-[#D45A2A] font-bold' : 'text-[#555555]'
+                                }`}
+                              >
+                                {g.shortRange}
+                              </span>
+                              <span
+                                className={`tabular-nums whitespace-nowrap ${
+                                  g.isClosed
+                                    ? 'text-[#888888] italic'
+                                    : isTodayGroup
+                                      ? 'font-bold text-[#D45A2A]'
+                                      : 'font-bold text-[#111111]'
+                                }`}
+                              >
+                                {g.time}
+                              </span>
+                            </div>
+                          )
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => setIsPopoverOpen((v) => !v)}
+                          className="text-[11.5px] font-bold text-[#D45A2A] hover:underline pt-0.5 cursor-pointer"
+                        >
+                          {locale === 'en' ? 'View 7 days ▾' : 'Xem 7 ngày ▾'}
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-[13.5px] font-bold text-[#111111] leading-snug block mb-1 tabular-nums">
+                          {liveStatus
+                            ? liveStatus.shortBadgeText
+                            : `${groups[0]?.shortRange}: ${groups[0]?.time}`}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setIsPopoverOpen((v) => !v)}
+                          className="text-[12px] font-bold text-[#D45A2A] hover:underline cursor-pointer"
+                        >
+                          {isPopoverOpen
+                            ? locale === 'en'
+                              ? 'Hide weekly hours ▴'
+                              : 'Ẩn lịch tuần ▴'
+                            : locale === 'en'
+                              ? 'View full week ▾'
+                              : 'Xem lịch cả tuần ▾'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="min-w-0 pt-1">
+                    <p className="text-[11px] text-[#888888] font-bold uppercase tracking-[0.12em] mb-1.5">
+                      {item.label}
                     </p>
-                  )}
-                  {item.description && (
-                    <p className="text-[12.5px] text-[#555555] leading-snug">
-                      {item.description}
-                    </p>
-                  )}
-                </div>
+                    {item.href ? (
+                      <a
+                        href={item.href}
+                        target={item.target}
+                        rel={item.target === '_blank' ? 'noopener noreferrer' : undefined}
+                        className="text-[14px] font-bold text-[#111111] hover:text-[#D45A2A] transition-colors break-words leading-snug block mb-1"
+                      >
+                        {item.value}
+                      </a>
+                    ) : (
+                      <p className="text-[14px] font-bold text-[#111111] break-words leading-snug block mb-1">
+                        {item.value}
+                      </p>
+                    )}
+                    {item.description && (
+                      <p className="text-[12.5px] text-[#555555] leading-snug">
+                        {item.description}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {/* Floating 7-day Schedule Popover for QuickInfo */}
+              {item.isHoursCard && isPopoverOpen && (
+                <div className="absolute left-0 right-0 top-full mt-2 z-40 bg-white rounded-2xl border border-[#E8E2D2] shadow-[0_18px_45px_rgba(0,0,0,0.12)] p-4">
+                  <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-[#E8E2D2]">
+                    <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#111111]">
+                      {locale === 'en' ? 'Weekly Opening Hours' : 'Giờ mở cửa cả tuần'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsPopoverOpen(false)}
+                      className="text-[#888888] hover:text-[#111111] text-sm font-bold cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="space-y-1.5 text-[12.5px]">
+                    {allDays.map((d) => {
+                      const isToday = liveStatus && d.jsDay === liveStatus.jsDay
+                      return (
+                        <div
+                          key={d.key}
+                          className={`flex items-center justify-between gap-2 ${
+                            isToday ? 'text-[#D45A2A] font-bold' : 'text-[#444444]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5">
+                            {isToday && <span className="w-1.5 h-1.5 rounded-full bg-[#D45A2A]" />}
+                            {d.label}
+                          </span>
+                          <span
+                            className={`tabular-nums ${
+                              d.isClosed ? 'text-[#888888] italic font-normal' : 'font-semibold'
+                            }`}
+                          >
+                            {d.time}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>

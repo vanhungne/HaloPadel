@@ -1,13 +1,29 @@
 'use client'
 
+import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useLanguage } from '@/components/providers/LanguageProvider'
-import { getOpeningHoursSummary } from '@/lib/openingHours'
+import {
+  groupOpeningHours,
+  getLocalizedSchedule,
+  getTodayOpeningStatus,
+} from '@/lib/openingHours'
+import { useClientNow } from '@/lib/useLiveClock'
 
 export default function HeroSection({ venue, heroImage }) {
   const { t, locale } = useLanguage()
-  const hoursSummary = getOpeningHoursSummary(venue?.openingHours, locale, t.hero.dailyHours)
+  const [showAllDays, setShowAllDays] = useState(false)
+  const clientNow = useClientNow()
+
+  const groups = groupOpeningHours(venue?.openingHours, locale)
+  const allDays = getLocalizedSchedule(venue?.openingHours, locale)
+  const isUniformWeek = groups.length === 1 && groups[0].isAll7Days
+  const liveStatus = clientNow
+    ? getTodayOpeningStatus(venue?.openingHours, locale, clientNow)
+    : null
+  const isOpenBadge = liveStatus ? liveStatus.isOpenNow : true
+  const statusLabel = liveStatus ? liveStatus.statusText : t.common.openNow
 
   return (
     <section
@@ -58,17 +74,23 @@ export default function HeroSection({ venue, heroImage }) {
                 <div
                   className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full text-[12px] font-bold text-white uppercase tracking-wide"
                   style={{
-                    background: 'rgba(255,255,255,0.12)',
+                    background: 'rgba(18, 12, 8, 0.45)',
                     backdropFilter: 'blur(12px)',
                     WebkitBackdropFilter: 'blur(12px)',
-                    border: '1px solid rgba(255,255,255,0.2)',
+                    border: '1px solid rgba(255,255,255,0.22)',
                   }}
                 >
                   <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                    {isOpenBadge && (
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    )}
+                    <span
+                      className={`relative inline-flex rounded-full h-2 w-2 ${
+                        isOpenBadge ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
                   </span>
-                  {t.hero.badge}
+                  {statusLabel}
                 </div>
                 
                 {/* Brand text */}
@@ -174,43 +196,159 @@ export default function HeroSection({ venue, heroImage }) {
             </div>
 
             {/* Right Content Area: Quick Info Glass Card (Desktop/Tablet only) */}
-            <div className="hidden lg:block w-[35%] max-w-[360px]">
+            <div className="hidden lg:block w-[35%] max-w-[380px]">
               <div 
                 className="w-full rounded-[24px] p-7 text-white"
                 style={{
-                  background: 'rgba(255, 249, 238, 0.16)',
-                  backdropFilter: 'blur(18px)',
-                  WebkitBackdropFilter: 'blur(18px)',
-                  border: '1px solid rgba(255, 255, 255, 0.22)',
-                  boxShadow: '0 24px 70px rgba(0,0,0,0.22)',
+                  background: 'linear-gradient(155deg, rgba(20, 14, 10, 0.78) 0%, rgba(32, 22, 16, 0.68) 100%)',
+                  backdropFilter: 'blur(22px)',
+                  WebkitBackdropFilter: 'blur(22px)',
+                  border: '1px solid rgba(255, 249, 238, 0.22)',
+                  boxShadow: '0 24px 70px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.12)',
                 }}
               >
-                <h3 className="font-heading font-bold text-xl mb-6 flex items-center gap-3">
-                  <svg className="w-5 h-5 text-[#D45A2A]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                <h3 className="font-heading font-bold text-xl mb-5 flex items-center gap-2.5">
+                  <svg className="w-5 h-5 text-[#EE6B3B]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
                   {t.hero.courtInfoTitle}
                 </h3>
                 
-                <ul className="space-y-4 mb-7 text-[#FFFDF6]">
-                  <li className="flex items-center gap-3 text-[15px] font-medium">
-                    <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                      <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span></span>
+                <ul className="space-y-3.5 mb-6 text-[#FFFDF6]">
+                  {/* Live Open/Closed Row */}
+                  <li className="flex items-center justify-between gap-2 text-[14.5px] font-medium">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                        <span className="relative flex h-2.5 w-2.5">
+                          {isOpenBadge && (
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                          )}
+                          <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isOpenBadge ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
+                        </span>
+                      </div>
+                      <span className="font-semibold">{statusLabel}</span>
                     </div>
-                    {t.common.openNow}
+                    {liveStatus?.todayItem && !isUniformWeek && (
+                      <span className="text-[11.5px] font-semibold px-2.5 py-1 rounded-full bg-white/12 border border-white/15 text-white/90 tabular-nums whitespace-nowrap">
+                        {locale === 'en' ? 'Today' : 'Hôm nay'}: {liveStatus.todayItem.time}
+                      </span>
+                    )}
                   </li>
-                  <li className="flex items-center gap-3 text-[15px] font-medium">
-                    <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+
+                  {/* Redesigned Opening Hours Row */}
+                  <li className="flex items-start gap-3 text-[14.5px] font-medium">
+                    <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                     </div>
-                    {hoursSummary}
+
+                    {isUniformWeek ? (
+                      <div className="pt-1.5 flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold tabular-nums">
+                          {groups[0].isClosed
+                            ? locale === 'en'
+                              ? 'Temporarily closed'
+                              : 'Tạm đóng cửa'
+                            : `${groups[0].time} ${locale === 'en' ? 'daily' : 'hằng ngày'}`}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex-1 min-w-0 rounded-2xl bg-white/[0.08] border border-white/[0.14] px-3.5 py-2.5">
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <span className="text-[11px] uppercase tracking-wider font-bold text-white/60">
+                            {locale === 'en' ? 'Weekly Schedule' : 'Lịch mở cửa tuần'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowAllDays((v) => !v)}
+                            className="text-[11px] font-bold text-[#FFA982] hover:text-white transition-colors cursor-pointer"
+                          >
+                            {showAllDays
+                              ? locale === 'en'
+                                ? 'Compact ▴'
+                                : 'Gom gọn ▴'
+                              : locale === 'en'
+                                ? '7 days ▾'
+                                : 'Xem 7 ngày ▾'}
+                          </button>
+                        </div>
+
+                        {!showAllDays ? (
+                          <div className="space-y-1.5 text-[13px]">
+                            {groups.slice(0, 3).map((g, idx) => {
+                              const isTodayGroup =
+                                liveStatus && g.jsDays.includes(liveStatus.jsDay)
+                              return (
+                                <div
+                                  key={idx}
+                                  className={`flex items-center justify-between gap-2 ${
+                                    isTodayGroup ? 'text-[#FFD2B8] font-bold' : 'text-white/85'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1.5 truncate">
+                                    {isTodayGroup && (
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[#EE6B3B] shrink-0" />
+                                    )}
+                                    {g.compactRange}
+                                  </span>
+                                  <span
+                                    className={`tabular-nums whitespace-nowrap ${
+                                      g.isClosed ? 'text-white/45 italic font-normal' : 'font-semibold'
+                                    }`}
+                                  >
+                                    {g.time}
+                                  </span>
+                                </div>
+                              )
+                            })}
+                            {groups.length > 3 && (
+                              <button
+                                type="button"
+                                onClick={() => setShowAllDays(true)}
+                                className="text-[11.5px] text-white/60 hover:text-white underline pt-0.5 cursor-pointer"
+                              >
+                                +{groups.length - 3} {locale === 'en' ? 'more...' : 'khung giờ khác...'}
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="space-y-1 text-[12.5px] pt-0.5">
+                            {allDays.map((d) => {
+                              const isToday = liveStatus && d.jsDay === liveStatus.jsDay
+                              return (
+                                <div
+                                  key={d.key}
+                                  className={`flex items-center justify-between gap-2 py-0.5 ${
+                                    isToday ? 'text-[#FFD2B8] font-bold' : 'text-white/80'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-1.5">
+                                    {isToday && (
+                                      <span className="w-1.5 h-1.5 rounded-full bg-[#EE6B3B] shrink-0" />
+                                    )}
+                                    {d.label}
+                                  </span>
+                                  <span
+                                    className={`tabular-nums whitespace-nowrap ${
+                                      d.isClosed ? 'text-white/45 italic font-normal' : 'font-semibold'
+                                    }`}
+                                  >
+                                    {d.time}
+                                  </span>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </li>
-                  <li className="flex items-center gap-3 text-[15px] font-medium">
-                    <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+
+                  <li className="flex items-center gap-3 text-[14.5px] font-medium">
+                    <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                     </div>
                     {t.hero.city}
                   </li>
-                  <li className="flex items-center gap-3 text-[15px] font-medium">
-                    <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                  <li className="flex items-center gap-3 text-[14.5px] font-medium">
+                    <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
                       <svg className="w-4 h-4 text-[#FFF9EE]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                     </div>
                     {t.hero.beginnerSupport}
@@ -222,7 +360,7 @@ export default function HeroSection({ venue, heroImage }) {
                     href={venue.googleMapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-2 w-full h-[48px] bg-[#FFFDF6] text-[#111111] rounded-xl font-bold text-[14px] transition-all hover:bg-white hover:-translate-y-0.5"
+                    className="flex items-center justify-center gap-2 w-full h-[48px] bg-[#FFFDF6] text-[#111111] rounded-xl font-bold text-[14px] transition-all hover:bg-white hover:-translate-y-0.5 shadow-lg"
                   >
                     {t.hero.directionsToCourtCta}
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>

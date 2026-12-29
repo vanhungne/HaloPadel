@@ -2,12 +2,17 @@
 
 import { useState, useEffect } from 'react'
 import { getVenue, updateVenue } from '@/actions/venue'
-import { DEFAULT_OPENING_HOURS_TEXT, normalizeOpeningHoursText } from '@/lib/openingHours'
+import {
+  DEFAULT_OPENING_HOURS,
+  parseOpeningHoursSchedule,
+  groupOpeningHours,
+} from '@/lib/openingHours'
 
 export default function AdminVenuePage() {
   const [isSaving, setIsSaving] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [schedule, setSchedule] = useState(DEFAULT_OPENING_HOURS)
 
   const [formData, setFormData] = useState({
     name: '',
@@ -16,7 +21,7 @@ export default function AdminVenuePage() {
     email: '',
     address: '',
     googleMapsUrl: '',
-    openingHours: DEFAULT_OPENING_HOURS_TEXT,
+    openingHours: '',
     shortDesc: '',
     facebook: '',
     instagram: '',
@@ -28,6 +33,7 @@ export default function AdminVenuePage() {
       try {
         const venue = await getVenue()
         if (venue) {
+          setSchedule(parseOpeningHoursSchedule(venue.openingHours))
           setFormData({
             name: venue.name || '',
             hotline: venue.hotline || '',
@@ -35,7 +41,7 @@ export default function AdminVenuePage() {
             email: venue.email || '',
             address: venue.address || '',
             googleMapsUrl: venue.googleMapsUrl || '',
-            openingHours: normalizeOpeningHoursText(venue.openingHours, DEFAULT_OPENING_HOURS_TEXT),
+            openingHours: venue.openingHours || '',
             shortDesc: venue.shortDesc || '',
             facebook: venue.facebook || '',
             instagram: venue.instagram || '',
@@ -55,11 +61,34 @@ export default function AdminVenuePage() {
     setFormData({ ...formData, [e.target.name]: e.target.value })
   }
 
+  const updateDaySchedule = (index, field, value) => {
+    setSchedule((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item))
+    )
+  }
+
+  const copyScheduleRange = (sourceIdx, startIdx, endIdx) => {
+    setSchedule((prev) => {
+      const source = prev[sourceIdx]
+      if (!source) return prev
+      return prev.map((item, idx) =>
+        idx >= startIdx && idx <= endIdx
+          ? { ...item, open: source.open, close: source.close, isClosed: source.isClosed }
+          : item
+      )
+    })
+  }
+
+  const previewGroups = groupOpeningHours(schedule, 'vi')
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setIsSaving(true)
     
-    const result = await updateVenue(formData)
+    const result = await updateVenue({
+      ...formData,
+      openingHours: JSON.stringify(schedule),
+    })
     
     setIsSaving(false)
     if (result?.success) {
@@ -203,7 +232,7 @@ export default function AdminVenuePage() {
                   placeholder="0909123456"
                 />
               </div>
-              <div>
+              <div className="md:col-span-2">
                 <label className="block text-[13px] font-bold text-[#111111] mb-1.5">Email liên hệ</label>
                 <input 
                   type="email" 
@@ -212,17 +241,6 @@ export default function AdminVenuePage() {
                   onChange={handleChange}
                   className="w-full px-4 py-3 bg-[#FAFAFA] border border-[#E8E2D2] focus:bg-white focus:border-[#D45A2A] rounded-xl text-[#111111] outline-none transition-all"
                   placeholder="info@halopadel.vn"
-                />
-              </div>
-              <div>
-                <label className="block text-[13px] font-bold text-[#111111] mb-1.5">Giờ mở cửa</label>
-                <input 
-                  type="text" 
-                  name="openingHours"
-                  value={formData.openingHours}
-                  onChange={handleChange}
-                  className="w-full px-4 py-3 bg-[#FAFAFA] border border-[#E8E2D2] focus:bg-white focus:border-[#D45A2A] rounded-xl text-[#111111] outline-none transition-all font-medium"
-                  placeholder="06:00 - 22:00 hằng ngày"
                 />
               </div>
               <div className="md:col-span-2 pt-4 border-t border-[#E8E2D2]">
@@ -248,6 +266,140 @@ export default function AdminVenuePage() {
                 />
                 <p className="text-[11.5px] text-[#888888] mt-2">Dùng để mở ứng dụng Bản đồ khi khách hàng nhấn vào nút &quot;Chỉ đường&quot;.</p>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <hr className="border-[#E8E2D2]" />
+
+        {/* Opening Hours (7 Days) */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-1 space-y-4">
+            <div>
+              <h2 className="font-heading font-bold text-lg text-[#111111] flex items-center gap-2">
+                <svg className="w-5 h-5 text-[#D45A2A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Giờ mở cửa trong tuần
+              </h2>
+              <p className="text-[#555555] text-[13.5px] mt-2 leading-relaxed">
+                Thiết lập giờ mở – đóng cho từng ngày từ Thứ 2 đến Chủ nhật. Hệ thống sẽ tự động gom nhóm các ngày có cùng khung giờ để hiển thị gọn đẹp trên Trang chủ.
+              </p>
+            </div>
+
+            {/* Quick Copy Presets */}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => copyScheduleRange(0, 1, 6)}
+                className="px-3 py-1.5 rounded-lg bg-[#FFF9EE] hover:bg-[#FBEAD8] border border-[#D45A2A]/25 text-[#D45A2A] text-[12px] font-bold transition-colors cursor-pointer"
+              >
+                Áp dụng Thứ 2 cho cả tuần
+              </button>
+              <button
+                type="button"
+                onClick={() => copyScheduleRange(0, 1, 4)}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F8F5E4] border border-[#E8E2D2] text-[#555555] text-[12px] font-bold transition-colors cursor-pointer"
+              >
+                Sao chép Thứ 2 cho T2 – T6
+              </button>
+              <button
+                type="button"
+                onClick={() => copyScheduleRange(5, 6, 6)}
+                className="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F8F5E4] border border-[#E8E2D2] text-[#555555] text-[12px] font-bold transition-colors cursor-pointer"
+              >
+                Sao chép Thứ 7 cho CN
+              </button>
+            </div>
+
+            {/* Live Preview Box */}
+            <div className="bg-[#FFF9EE] border border-[#E8E2D2] rounded-2xl p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#D45A2A] mb-2.5 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#D45A2A]" />
+                Xem trước hiển thị trên Web
+              </p>
+              <div className="space-y-1.5 text-[13px]">
+                {previewGroups.map((g, i) => (
+                  <div key={i} className="flex items-center justify-between gap-3">
+                    <span className="text-[#555555] font-medium">{g.dayRange}</span>
+                    <span className={`font-bold tabular-nums ${g.isClosed ? 'text-red-500 italic' : 'text-[#111111]'}`}>
+                      {g.time}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-[#E8E2D2] shadow-sm p-5 md:p-7">
+            <div className="divide-y divide-[#E8E2D2]/80">
+              {schedule.map((item, idx) => {
+                const isWeekend = idx >= 5
+                return (
+                  <div
+                    key={item.day}
+                    className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center justify-between sm:justify-start gap-4 min-w-[180px]">
+                      <span
+                        className={`font-bold text-[14px] w-[90px] flex items-center gap-2 ${
+                          isWeekend ? 'text-[#D45A2A]' : 'text-[#111111]'
+                        }`}
+                      >
+                        {item.day}
+                      </span>
+
+                      {/* Toggle Switch */}
+                      <button
+                        type="button"
+                        onClick={() => updateDaySchedule(idx, 'isClosed', !item.isClosed)}
+                        className="inline-flex items-center gap-2 cursor-pointer select-none group"
+                      >
+                        <span
+                          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                            !item.isClosed ? 'bg-[#D45A2A]' : 'bg-gray-300'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform shadow-sm ${
+                              !item.isClosed ? 'translate-x-4.5' : 'translate-x-1'
+                            }`}
+                          />
+                        </span>
+                        <span
+                          className={`text-[12px] font-bold ${
+                            !item.isClosed ? 'text-emerald-700' : 'text-gray-400'
+                          }`}
+                        >
+                          {!item.isClosed ? 'Mở cửa' : 'Nghỉ'}
+                        </span>
+                      </button>
+                    </div>
+
+                    {!item.isClosed ? (
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="time"
+                          value={item.open}
+                          onChange={(e) => updateDaySchedule(idx, 'open', e.target.value)}
+                          className="px-3.5 py-2 bg-[#FAFAFA] border border-[#E8E2D2] focus:bg-white focus:border-[#D45A2A] rounded-xl text-[#111111] text-[14px] font-mono font-semibold outline-none transition-all"
+                        />
+                        <span className="text-[#888888] font-bold">–</span>
+                        <input
+                          type="time"
+                          value={item.close}
+                          onChange={(e) => updateDaySchedule(idx, 'close', e.target.value)}
+                          className="px-3.5 py-2 bg-[#FAFAFA] border border-[#E8E2D2] focus:bg-white focus:border-[#D45A2A] rounded-xl text-[#111111] text-[14px] font-mono font-semibold outline-none transition-all"
+                        />
+                      </div>
+                    ) : (
+                      <div className="py-1.5 px-3.5 rounded-xl bg-gray-50 border border-dashed border-gray-200 text-[13px] font-medium text-[#888888] italic text-center sm:text-right">
+                        Đóng cửa nghỉ cả ngày
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>

@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { NAV_ITEMS } from '@/lib/constants'
 import { useLanguage } from '@/components/providers/LanguageProvider'
 import { localize } from '@/lib/i18n/localize'
-import { parseFooterOpeningHours } from '@/lib/openingHours'
+import { groupOpeningHours, getTodayOpeningStatus } from '@/lib/openingHours'
+import { useClientNow } from '@/lib/useLiveClock'
 
 function normalizeExternalUrl(url) {
   if (!url) return ''
@@ -16,8 +17,13 @@ function normalizeExternalUrl(url) {
 export default function Footer({ venue }) {
   const { t, locale } = useLanguage()
   const currentYear = new Date().getFullYear()
+  const clientNow = useClientNow()
 
-  const footerHours = parseFooterOpeningHours(venue?.openingHours, locale)
+  const groupedHours = groupOpeningHours(venue?.openingHours, locale)
+  const hasClosedDay = groupedHours.some((g) => g.isClosed)
+  const liveStatus = clientNow
+    ? getTodayOpeningStatus(venue?.openingHours, locale, clientNow)
+    : null
 
   return (
     <footer className="bg-[#111111] text-white">
@@ -117,16 +123,34 @@ export default function Footer({ venue }) {
           <div>
             <h3 className="font-heading font-bold text-[15px] mb-5 text-white/90">{t.footer.openingHours}</h3>
             <div className="text-[13px] text-white/40 space-y-2.5">
-              {footerHours.label ? (
-                <div className="flex justify-between gap-3">
-                  <span>{footerHours.label}</span>
-                  <span className="text-white/80 font-medium">{footerHours.time}</span>
-                </div>
-              ) : (
-                <div className="text-white/80 font-medium">{footerHours.time}</div>
-              )}
-              <div className="mt-4 px-3 py-2.5 rounded-xl bg-[#BE4F24]/10 border border-[#BE4F24]/20 text-[#BE4F24] text-[12px] text-center">
-                {t.common.openAllDays}
+              {groupedHours.map((group, idx) => {
+                const isTodayGroup = liveStatus && group.jsDays.includes(liveStatus.jsDay)
+                return (
+                  <div key={idx} className="flex items-center justify-between gap-3">
+                    <span className={isTodayGroup ? 'text-white font-semibold flex items-center gap-1.5' : ''}>
+                      {isTodayGroup && <span className="w-1.5 h-1.5 rounded-full bg-[#BE4F24]" />}
+                      {group.dayRange}
+                    </span>
+                    <span
+                      className={`tabular-nums whitespace-nowrap ${
+                        group.isClosed
+                          ? 'text-white/35 italic'
+                          : isTodayGroup
+                            ? 'text-[#F48C64] font-bold'
+                            : 'text-white/80 font-medium'
+                      }`}
+                    >
+                      {group.time}
+                    </span>
+                  </div>
+                )
+              })}
+              <div className="mt-4 px-3 py-2.5 rounded-xl bg-[#BE4F24]/10 border border-[#BE4F24]/20 text-[#BE4F24] text-[12px] text-center font-medium">
+                {!hasClosedDay
+                  ? t.common.openAllDays
+                  : liveStatus
+                    ? liveStatus.shortBadgeText
+                    : t.common.openNow}
               </div>
             </div>
           </div>
